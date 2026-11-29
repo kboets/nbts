@@ -34,14 +34,9 @@ public class ForecastEventHandler {
         //1. Verify if the forecast is still valid, if not, skip the forecasting for this league
         for (var rawData : rawDataList) {
             List<Result> results = rawData.results();
-            //A. Check if current round is not just started, if so, skip the forecasting for this round and league
-            if (forecastService.currentRoundAlreadyStarted(rawData)) {
-                log.info("[FORECASTS] Current round already started for league {} and round {}, skipping forecasting", rawData.league().name(), rawData.currentRound());
-                continue;
-            }
-            //B. check if the next round is already forecasted, if so, skip the forecasting for this round and league
+            //A. check if the current round is already forecasted, if so, skip the forecasting for this round and league
             if (forecastService.isForecastAlreadyCalculated(rawData)) {
-                log.info("[FORECASTS] Forecast already calculated for league {} and round {}, skipping forecasting", rawData.league().name(), rawData.currentRound());
+                log.debug("[FORECASTS] Forecast already calculated for league {} and round {}, skipping forecasting", rawData.league().name(), rawData.currentRound());
                 continue;
             }
             //C. check if there are enough results to forecast, if not, skip the forecasting for this round and league
@@ -74,7 +69,7 @@ public class ForecastEventHandler {
            //C. save the forecast results
            ForecastRound forecastRound = new ForecastRound(calculationContexts.getFirst().nextMatch().round(), rawData.league().leagueId(), rawData.league().season());
            log.info("[FORECASTS] Forecast successful created for league and round : {}, {}", rawData.league().name(), rawData.currentRound());
-           forecastService.saveForecastCache(forecastRound, forecasts);
+           forecastService.saveForecast(forecastRound, forecasts);
         }
     }
 }

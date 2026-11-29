@@ -20,25 +20,36 @@ import java.util.stream.Stream;
 public class ForecastService {
 
     private final ConcurrentHashMap<ForecastRound, List<Forecast>> forecastCache = new ConcurrentHashMap<>();
+    private final ForecastRepository forecastRepository;
 
 
     public List<Forecast> getForecasts(int leagueId, int round, int season) {
         ForecastRound forecastRound = new ForecastRound(round, leagueId, season);
-        return forecastCache.getOrDefault(forecastRound, List.of());
+        var forecasts = forecastRepository.findById(forecastRound);
+        if (forecasts.isPresent()) {
+            return forecasts.get().forecasts();
+        } else {
+            return forecastCache.getOrDefault(forecastRound, List.of());
+        }
+
     }
 
-    public void saveForecastCache(ForecastRound forecastRound, List<Forecast> forecasts) {
+    public void saveForecast(ForecastRound forecastRound, List<Forecast> forecasts) {
         forecastCache.put(forecastRound, forecasts);
+        ForecastEntity forecastEntity = new ForecastEntity(forecastRound, forecasts);
+        forecastRepository.save(forecastEntity);
     }
 
     /**
-     * Check if the forecast for the given league and round has already been calculated and stored in the cache.
-     * @param rawData -
+     * Check if the forecast for the given league and round has already been calculated and stored in the database.
+     * @param rawData - ForecastRawData containing the league and round information
      * @return true if the forecast has already been calculated, false otherwise
      */
     public boolean isForecastAlreadyCalculated(ForecastRawData rawData) {
-        Map<ForecastRound, List<Forecast>> forecastsCache = getForecastCache();
-        Set<ForecastRound> forecastRounds = forecastsCache.keySet();
+        //Map<ForecastRound, List<Forecast>> forecastsCache = getForecastCache();
+        //Set<ForecastRound> forecastRounds = forecastsCache.keySet();
+        List<ForecastEntity> allEntities = forecastRepository.findAll();
+        Set<ForecastRound> forecastRounds = allEntities.stream().map(ForecastEntity::id).collect(Collectors.toSet());
         Optional<ForecastRound> optionalForecastRound = forecastRounds.stream()
                 .filter(forecastRound -> forecastRound.leagueId() == rawData.league().leagueId())
                 .filter(forecastRound -> forecastRound.round()  == rawData.currentRound()+1)

@@ -18,13 +18,13 @@ public class LeagueController {
 
     @GetMapping("/currentLeagues")
     public ResponseEntity<List<League>> getSelectedLeagues() {
-        log.info("Getting all the persisted leagues");
+        log.debug("Getting all the persisted leagues");
         return ResponseEntity.ok(leagueService.getSelectedLeagues());
     }
 
     @GetMapping("/currentLeagues/{countryCode}")
     public ResponseEntity<List<League>> getCurrentLeaguesForCountry(@PathVariable String countryCode) {
-        log.info("Getting new leagues for country {}", countryCode);
+        log.debug("Getting new leagues for country {}", countryCode);
         List<League> leagues = leagueService.getCurrentLeaguesForCountry(countryCode);
         return ResponseEntity.ok(leagues);
     }

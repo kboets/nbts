@@ -17,6 +17,49 @@ services:
       - nbts-network
     restart: unless-stopped
 
+  mongo:
+    container_name: nbts-mongo
+    image: mongo:8.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USERNAME:?Set MONGO_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?Set MONGO_PASSWORD in .env}
+    volumes:
+      - mongo-data:/data/db
+    ports:
+      - "127.0.0.1:27017:27017"
+    networks:
+      - nbts-network
+    labels:
+      org.springframework.boot.ignore: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --host 127.0.0.1 --username \"$$MONGO_INITDB_ROOT_USERNAME\" --password \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval \"db.adminCommand('ping').ok\" | grep -q 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  mongo-express:
+    container_name: nbts-mongo-express
+    image: mongo-express:1.0.2
+    environment:
+      ME_CONFIG_MONGODB_SERVER: mongo
+      ME_CONFIG_MONGODB_ADMINUSERNAME: ${MONGO_USERNAME:?Set MONGO_USERNAME in .env}
+      ME_CONFIG_MONGODB_ADMINPASSWORD: ${MONGO_PASSWORD:?Set MONGO_PASSWORD in .env}
+      ME_CONFIG_MONGODB_AUTH_DATABASE: admin
+      ME_CONFIG_MONGODB_ENABLE_ADMIN: "true"
+      ME_CONFIG_BASICAUTH: "true"
+      ME_CONFIG_BASICAUTH_USERNAME: ${MONGO_EXPRESS_USERNAME:?Set MONGO_EXPRESS_USERNAME in .env}
+      ME_CONFIG_BASICAUTH_PASSWORD: ${MONGO_EXPRESS_PASSWORD:?Set MONGO_EXPRESS_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:8081:8081"
+    networks:
+      - nbts-network
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+
   api:
     container_name: nbts-api
     build:
@@ -27,12 +70,16 @@ services:
       - .env
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/nbts
+      SPRING_MONGODB_HOST: mongo
     ports:
       - "8090:8080"
     networks:
       - nbts-network
     depends_on:
-      - db
+      db:
+        condition: service_started
+      mongo:
+        condition: service_healthy
     restart: unless-stopped
 
   frontend:
@@ -55,3 +102,4 @@ networks:
 
 volumes:
   db:
+  mongo-data:

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -22,10 +23,13 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ForecastServiceTest {
 
+    @Mock
+    private ForecastRepository forecastRepository;
 
     @InjectMocks
     private ForecastService forecastService;
@@ -129,9 +133,10 @@ class ForecastServiceTest {
     }
 
     @Test
-    void isForecastAlreadyCalculated_shouldReturnFalseWhenCacheIsEmpty() {
+    void isForecastAlreadyCalculated_shouldReturnFalseWhenRepositoryIsEmpty() {
         ForecastLeague league = new ForecastLeague(1, "Allsvenskan", 2026, "SE");
         ForecastRawData rawData = new ForecastRawData(league, Collections.emptyList(), Collections.emptyList(), 7);
+        when(forecastRepository.findAll()).thenReturn(List.of());
 
         boolean result = forecastService.isForecastAlreadyCalculated(rawData);
 
@@ -146,9 +151,8 @@ class ForecastServiceTest {
         ForecastLeague league = new ForecastLeague(leagueId, "Allsvenskan", season, "SE");
         ForecastRawData rawData = new ForecastRawData(league, Collections.emptyList(), Collections.emptyList(), currentRound);
 
-        // We forecast for the next round
         ForecastRound forecastRound = new ForecastRound(currentRound + 1, leagueId, season);
-        forecastService.saveForecastCache(forecastRound, Collections.emptyList());
+        when(forecastRepository.findAll()).thenReturn(List.of(new ForecastEntity(forecastRound, List.of())));
 
         boolean result = forecastService.isForecastAlreadyCalculated(rawData);
 
@@ -160,10 +164,9 @@ class ForecastServiceTest {
         int round = 7;
         int season = 2026;
 
-        // Save forecast for league 1
-        forecastService.saveForecastCache(new ForecastRound(round, 1, season), Collections.emptyList());
+        when(forecastRepository.findAll()).thenReturn(List.of(
+                new ForecastEntity(new ForecastRound(round + 1, 1, season), List.of())));
 
-        // Check for league 2
         ForecastLeague league2 = new ForecastLeague(2, "Other", season, "BE");
         ForecastRawData rawData = new ForecastRawData(league2, Collections.emptyList(), Collections.emptyList(), round);
 
@@ -177,12 +180,11 @@ class ForecastServiceTest {
         int leagueId = 1;
         int season = 2026;
 
-        // Save forecast for round 7
-        forecastService.saveForecastCache(new ForecastRound(7, leagueId, season), Collections.emptyList());
+        when(forecastRepository.findAll()).thenReturn(List.of(
+                new ForecastEntity(new ForecastRound(7, leagueId, season), List.of())));
 
-        // Check for round 8
         ForecastLeague league = new ForecastLeague(leagueId, "Allsvenskan", season, "SE");
-        ForecastRawData rawData = new ForecastRawData(league, Collections.emptyList(), Collections.emptyList(), 8);
+        ForecastRawData rawData = new ForecastRawData(league, Collections.emptyList(), Collections.emptyList(), 7);
 
         boolean result = forecastService.isForecastAlreadyCalculated(rawData);
 
@@ -194,10 +196,9 @@ class ForecastServiceTest {
         int leagueId = 1;
         int round = 7;
 
-        // Save forecast for season 2025
-        forecastService.saveForecastCache(new ForecastRound(round, leagueId, 2025), Collections.emptyList());
+        when(forecastRepository.findAll()).thenReturn(List.of(
+                new ForecastEntity(new ForecastRound(round + 1, leagueId, 2025), List.of())));
 
-        // Check for season 2026
         ForecastLeague league = new ForecastLeague(leagueId, "Allsvenskan", 2026, "SE");
         ForecastRawData rawData = new ForecastRawData(league, Collections.emptyList(), Collections.emptyList(), round);
 
