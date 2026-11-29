@@ -4,9 +4,11 @@ import boets.be.nbts.CleanFlywayTestConfiguration;
 import boets.be.nbts.TestcontainersConfiguration;
 import boets.be.nbts.datacollector.models.ForecastCollectedEvent;
 import boets.be.nbts.datacollector.models.ForecastRawData;
+import boets.be.nbts.forecasts.domain.ForecastRepository;
 import boets.be.nbts.forecasts.domain.ForecastService;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastDetail;
+import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import boets.be.nbts.leagues.domain.models.ForecastLeague;
 import boets.be.nbts.results.domain.ResultService;
 import boets.be.nbts.results.domain.StandingService;
@@ -16,10 +18,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mongodb.MongoDBContainer;
+import org.testcontainers.utility.DockerImageName;
 
 import java.time.Duration;
 import java.util.List;
@@ -32,11 +39,21 @@ import static org.awaitility.Awaitility.await;
         extraIncludes = {"config", "forecast", "results"})
 @Import({
         CleanFlywayTestConfiguration.class,
-        TestcontainersConfiguration.class
+        TestcontainersConfiguration.class,
+        ForecastEventHandlerIT.MongoConfiguration.class
 })
 @Testcontainers
 @ActiveProfiles("test")
 class ForecastEventHandlerIT {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class MongoConfiguration {
+        @Bean
+        @ServiceConnection
+        MongoDBContainer mongoDbContainer() {
+            return new MongoDBContainer(DockerImageName.parse("mongo:8.0"));
+        }
+    }
 
     @Autowired
     private ResultService resultService;
@@ -46,6 +63,9 @@ class ForecastEventHandlerIT {
 
     @Autowired
     private ForecastService forecastService;
+
+    @Autowired
+    private ForecastRepository forecastRepository;
 
     @Autowired
     private ForecastEventHandler forecastEventHandler;
@@ -61,7 +81,7 @@ class ForecastEventHandlerIT {
     public void testForecastEventHandler_givenJupilerLeague() {
         // @ApplicationModuleListener runs asynchronously (even when invoked on the Spring bean)
         await().atMost(Duration.ofSeconds(15))
-                .until(() -> !forecastService.getForecasts(144, 11, 2026).isEmpty());
+                .until(() -> forecastRepository.existsById(new ForecastRound(11, 144, 2026)));
 
         List<Forecast> forecasts = forecastService.getForecasts(144, 11, 2026);
         assertThat(forecasts).isNotEmpty();
