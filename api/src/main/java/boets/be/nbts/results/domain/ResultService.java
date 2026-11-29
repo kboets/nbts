@@ -20,7 +20,7 @@ public class ResultService {
 
     @Cacheable(value = "results", key = "#leagueId + ':' + #season")
     public List<Result> getResultsByLeagueAndSeason(int leagueId, int season) {
-        log.info("Fetching results for league {} and season {}", leagueId, season);
+        log.debug("Fetching results for league {} and season {}", leagueId, season);
         // Call the ResultClient to fetch results
         List<Result> resultsByLeagueAndSeason = resultClientService.getResultsByLeagueAndSeason(leagueId, season);
         // get the current round from the RoundClient
