@@ -52,7 +52,7 @@ public class ForecastService {
         Set<ForecastRound> forecastRounds = allEntities.stream().map(ForecastEntity::id).collect(Collectors.toSet());
         Optional<ForecastRound> optionalForecastRound = forecastRounds.stream()
                 .filter(forecastRound -> forecastRound.leagueId() == rawData.league().leagueId())
-                .filter(forecastRound -> forecastRound.round()  == rawData.currentRound()+1)
+                .filter(forecastRound -> forecastRound.round()  == rawData.currentRound())
                 .filter(forecastRound -> forecastRound.season() == rawData.league().season())
                 .findFirst();
         return optionalForecastRound.isPresent();
