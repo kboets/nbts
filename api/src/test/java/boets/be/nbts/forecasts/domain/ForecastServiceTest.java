@@ -151,7 +151,7 @@ class ForecastServiceTest {
         ForecastLeague league = new ForecastLeague(leagueId, "Allsvenskan", season, "SE");
         ForecastRawData rawData = new ForecastRawData(league, Collections.emptyList(), Collections.emptyList(), currentRound);
 
-        ForecastRound forecastRound = new ForecastRound(currentRound + 1, leagueId, season);
+        ForecastRound forecastRound = new ForecastRound(currentRound, leagueId, season);
         when(forecastRepository.findAll()).thenReturn(List.of(new ForecastEntity(forecastRound, List.of())));
 
         boolean result = forecastService.isForecastAlreadyCalculated(rawData);
@@ -184,7 +184,7 @@ class ForecastServiceTest {
                 new ForecastEntity(new ForecastRound(7, leagueId, season), List.of())));
 
         ForecastLeague league = new ForecastLeague(leagueId, "Allsvenskan", season, "SE");
-        ForecastRawData rawData = new ForecastRawData(league, Collections.emptyList(), Collections.emptyList(), 7);
+        ForecastRawData rawData = new ForecastRawData(league, Collections.emptyList(), Collections.emptyList(), 8);
 
         boolean result = forecastService.isForecastAlreadyCalculated(rawData);
 
