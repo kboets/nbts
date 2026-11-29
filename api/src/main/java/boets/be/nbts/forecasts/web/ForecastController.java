@@ -22,7 +22,7 @@ public class ForecastController {
 
     @GetMapping("/forecasts/{leagueId}/{round}/{season}")
     public ResponseEntity<List<Forecast>> getForecasts(@PathVariable int leagueId, @PathVariable int round, @PathVariable int season) {
-        log.info("Getting forecasts for leagueId: {}, round: {}, season: {}", leagueId, round, season);
+        log.debug("Getting forecasts for leagueId: {}, round: {}, season: {}", leagueId, round, season);
         List<Forecast> forecasts = forecastService.getForecasts(leagueId, round, season);
         return ResponseEntity.ok(forecasts);
     }

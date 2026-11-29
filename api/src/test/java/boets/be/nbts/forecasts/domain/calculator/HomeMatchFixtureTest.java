@@ -4,6 +4,7 @@ import boets.be.nbts.admin.AdminService;
 import boets.be.nbts.admin.domain.models.ApiCounter;
 import boets.be.nbts.datacollector.models.ForecastCollectedEvent;
 import boets.be.nbts.datacollector.models.ForecastRawData;
+import boets.be.nbts.forecasts.domain.ForecastRepository;
 import boets.be.nbts.forecasts.domain.ForecastService;
 import boets.be.nbts.forecasts.domain.models.ForecastDetail;
 import boets.be.nbts.forecasts.eventhandlers.ForecastEventHandler;
@@ -71,7 +72,7 @@ class HomeMatchFixtureTest {
                 standing("IF Elfsborg", 8));
         ForecastRawData raw = new ForecastRawData(
                 new ForecastLeague(113, "Allsvenskan", 2026, "SE"), results, standings, 17);
-        CalculationContext context = new ForecastService().prepareDataForForecasting(raw).stream()
+        CalculationContext context = new ForecastService(mock(ForecastRepository.class)).prepareDataForForecasting(raw).stream()
                 .filter(item -> item.team().equals("Hammarby FF"))
                 .findFirst().orElseThrow();
 
@@ -117,7 +118,7 @@ class HomeMatchFixtureTest {
                 standing("Hammarby FF", 1));
         ForecastRawData raw = new ForecastRawData(
                 new ForecastLeague(113, "Allsvenskan", 2026, "SE"), results, standings, 17);
-        ForecastService service = new ForecastService();
+        ForecastService service = new ForecastService(mock(ForecastRepository.class));
         CalculationContext context = service.prepareDataForForecasting(raw).stream()
                 .filter(item -> item.team().equals("Kalmar FF"))
                 .findFirst().orElseThrow();

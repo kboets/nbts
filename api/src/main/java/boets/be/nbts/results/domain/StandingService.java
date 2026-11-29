@@ -18,7 +18,7 @@ public class StandingService {
 
     @Cacheable(value = "standings", key = "#league + ':' + #season")
     public List<Standing> getStandingsByLeagueAndSeason(int league, int season) {
-        log.info("Fetching standings for league {} and season {}", league, season);
+        log.debug("Fetching standings for league {} and season {}", league, season);
         return standingClientService.getStandingsByLeagueAndSeason(league, season);
     }
 }
