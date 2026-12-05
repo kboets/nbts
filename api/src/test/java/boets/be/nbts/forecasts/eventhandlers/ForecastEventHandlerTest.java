@@ -92,10 +92,10 @@ class ForecastEventHandlerTest {
         verify(service).saveForecast(any(), saved.capture());
         var details = saved.getValue().getFirst().forecastDetails();
         assertThat(details).hasSize(2);
-        assertThat(details.get(0).totalOwnPoints()).isEqualTo(40);
-        assertThat(details.get(0).totalOpponentPoints()).isZero();
-        assertThat(details.get(0).totalPoints()).isEqualTo(40);
-        assertThat(details.get(0).calculationHtml()).endsWith("<p>40 - (0) = <b>40</b></p>");
+        assertThat(details.getFirst().totalOwnPoints()).isEqualTo(40);
+        assertThat(details.getFirst().totalOpponentPoints()).isZero();
+        assertThat(details.getFirst().totalPoints()).isEqualTo(40);
+        assertThat(details.getFirst().calculationHtml()).endsWith("<p>40 - (0) = <b>40</b></p>");
         assertThat(details.get(1).totalOwnPoints()).isZero();
         assertThat(details.get(1).totalOpponentPoints()).isEqualTo(40);
         assertThat(details.get(1).totalPoints()).isEqualTo(-40);
