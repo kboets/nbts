@@ -34,6 +34,57 @@ class ResultServiceTest {
     @MockitoBean
     private CurrentRoundRepository currentRoundRepository;
 
+    @MockitoBean
+    private ResultsRepository resultsRepository;
+
+    private static Result result(int round, boolean current) {
+        return new Result(1494118, "Allsvenskan", "Hammarby FF", "Mjallby AIF", 3, 0,
+                LocalDate.of(2026, 4, 4), "FT", true, false, round, current);
+    }
+
+    @Test
+    void getResultsByLeagueAndSeason_shouldUseStoredResultsForCurrentRound() {
+        when(roundClientService.getRoundByLeagueAndSeason(300, 2026)).thenReturn(6);
+        List<Result> storedResults = List.of(result(6, true));
+        ResultsId id = new ResultsId(300, 2026, 6);
+        when(resultsRepository.findById(id)).thenReturn(Optional.of(new ResultsEntity(id, storedResults)));
+
+        List<Result> results = resultService.getResultsByLeagueAndSeason(300, 2026);
+
+        assertThat(results).isEqualTo(storedResults);
+        verify(resultClientService, never()).getResultsByLeagueAndSeason(anyInt(), anyInt());
+        verify(resultsRepository, never()).save(any());
+    }
+
+    @Test
+    void getResultsByLeagueAndSeason_shouldFetchAndStoreResultsWhenNotStoredForCurrentRound() {
+        when(roundClientService.getRoundByLeagueAndSeason(301, 2026)).thenReturn(6);
+        List<Result> fetchedResults = List.of(result(6, false));
+        List<Result> markedResults = List.of(result(6, true));
+        when(resultClientService.getResultsByLeagueAndSeason(301, 2026)).thenReturn(fetchedResults);
+        when(resultClientService.markCurrentRound(fetchedResults, 6)).thenReturn(markedResults);
+
+        List<Result> results = resultService.getResultsByLeagueAndSeason(301, 2026);
+
+        assertThat(results).isEqualTo(markedResults);
+        verify(resultsRepository).findById(new ResultsId(301, 2026, 6));
+        verify(resultsRepository).save(new ResultsEntity(new ResultsId(301, 2026, 6), markedResults));
+    }
+
+    @Test
+    void getResultsByLeagueAndSeason_shouldNotLookUpOrStoreResultsWithoutCurrentRound() {
+        when(roundClientService.getRoundByLeagueAndSeason(302, 2026)).thenReturn(0);
+        List<Result> fetchedResults = List.of(result(6, false));
+        when(resultClientService.getResultsByLeagueAndSeason(302, 2026)).thenReturn(fetchedResults);
+        when(resultClientService.markCurrentRound(fetchedResults, 0)).thenReturn(fetchedResults);
+
+        List<Result> results = resultService.getResultsByLeagueAndSeason(302, 2026);
+
+        assertThat(results).isEqualTo(fetchedResults);
+        verify(resultsRepository, never()).findById(any());
+        verify(resultsRepository, never()).save(any());
+    }
+
     @Test
     void getResultsByLeagueAndSeason_shouldUseCacheForSameLeagueAndSeason() {
         int expectedRound = 5;
