@@ -93,7 +93,12 @@ class ForecastEventHandlerIT {
         assertThat(gentOptional).isPresent();
         ForecastDetail gentForecastDetail = gentOptional.get();
         assertThat(gentForecastDetail.opponent()).isEqualTo("Kortrijk");
-        assertThat(gentForecastDetail.totalPoints()).isEqualTo(165);
+        assertThat(gentForecastDetail.totalOwnPoints()).isEqualTo(165);
+        ForecastDetail opponent = belgianJupilerForecast.forecastDetails().stream()
+                .filter(detail -> detail.team().equals("Kortrijk"))
+                .findFirst().orElseThrow();
+        assertThat(gentForecastDetail.totalOpponentPoints()).isEqualTo(opponent.totalOwnPoints());
+        assertThat(gentForecastDetail.totalPoints()).isEqualTo(165 - opponent.totalOwnPoints());
         assertThat(gentForecastDetail.calculationHtml())
                 .contains("Berekening thuiswedstrijden", "Berekening uitwedstrijden", "Score:",
                         "Volgende wedstrijd is", "<b>Gent</b>", "Eind score", "<b>165</b>");
