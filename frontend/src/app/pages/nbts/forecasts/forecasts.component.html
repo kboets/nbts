@@ -61,6 +61,9 @@
                             </button>
                         }
                         {{ rowData.totalPoints }}
+                        @if (rowData.totalOwnPoints != null && rowData.totalOpponentPoints != null) {
+                            <div>({{ rowData.totalOwnPoints }} {{ rowData.totalOpponentPoints < 0 ? '+' : '-' }} {{ rowData.totalOpponentPoints < 0 ? -rowData.totalOpponentPoints : rowData.totalOpponentPoints }})</div>
+                        }
                     </td>
                 </tr>
             </ng-template>

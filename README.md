@@ -1,5 +1,13 @@
 # nbts
 
+## Forecast scores
+
+For newly calculated forecasts, `totalOwnPoints` is the team's calculated
+score. When the opponent's score for the same fixture is available,
+`totalPoints` is `totalOwnPoints - totalOpponentPoints`. Otherwise,
+`totalOpponentPoints` is null and `totalPoints` remains the team's own score.
+Previously stored forecasts are not automatically recalculated.
+
 ## Docker and local development
 
 Create a `.env` file in the project root with the existing `DB_USERNAME`,
