@@ -34,9 +34,9 @@ class ResultsRepositoryIntegrationTest {
                             LocalDate.of(2026, 4, 4), "FT", true, false, 5, false);
                     Result upcoming = new Result(1494119, "Allsvenskan", "AIK", "Malmo FF", null, null,
                             LocalDate.of(2026, 4, 11), "NS", false, false, 6, true);
-                    ResultsId round6 = new ResultsId(113, 2026, 6);
-                    ResultsId round7 = new ResultsId(113, 2026, 7);
-                    ResultsId otherSeason = new ResultsId(113, 2025, 6);
+                    LeagueSeasonRoundId round6 = new LeagueSeasonRoundId(113, 2026, 6);
+                    LeagueSeasonRoundId round7 = new LeagueSeasonRoundId(113, 2026, 7);
+                    LeagueSeasonRoundId otherSeason = new LeagueSeasonRoundId(113, 2025, 6);
 
                     repository.save(new ResultsEntity(round6, List.of(played, upcoming)));
                     repository.save(new ResultsEntity(otherSeason, List.of(played)));

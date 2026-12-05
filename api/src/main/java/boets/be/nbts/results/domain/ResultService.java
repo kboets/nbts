@@ -2,13 +2,11 @@ package boets.be.nbts.results.domain;
 
 import boets.be.nbts.results.domain.models.Result;
 import boets.be.nbts.results.web.ResultClient;
-import boets.be.nbts.results.web.RoundClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
 import java.util.List;
 
 @Slf4j
@@ -17,15 +15,14 @@ import java.util.List;
 public class ResultService {
 
     private final ResultClient resultClientService;
-    private final RoundClient roundClientService;
-    private final CurrentRoundRepository currentRoundRepository;
+    private final CurrentRoundService currentRoundService;
     private final ResultsRepository resultsRepository;
 
     @Cacheable(value = "results", key = "#leagueId + ':' + #season")
     public List<Result> getResultsByLeagueAndSeason(int leagueId, int season) {
         // get the current round (persisted per day and league)
-        int currentRound = getCurrentRound(leagueId, season);
-        ResultsId id = new ResultsId(leagueId, season, currentRound);
+        int currentRound = currentRoundService.getCurrentRound(leagueId, season);
+        LeagueSeasonRoundId id = new LeagueSeasonRoundId(leagueId, season, currentRound);
 
         // results already persisted for this league, season and current round
         if (currentRound > 0) {
@@ -45,18 +42,5 @@ public class ResultService {
             resultsRepository.save(new ResultsEntity(id, resultsByLeagueAndSeason));
         }
         return resultsByLeagueAndSeason;
-    }
-
-    private int getCurrentRound(int leagueId, int season) {
-        CurrentRoundId id = new CurrentRoundId(LocalDate.now(), leagueId);
-        return currentRoundRepository.findById(id)
-                .map(CurrentRoundEntity::round)
-                .orElseGet(() -> {
-                    int round = roundClientService.getRoundByLeagueAndSeason(leagueId, season);
-                    if (round > 0) {
-                        currentRoundRepository.save(new CurrentRoundEntity(id, round));
-                    }
-                    return round;
-                });
     }
 }

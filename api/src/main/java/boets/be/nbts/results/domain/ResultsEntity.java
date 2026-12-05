@@ -7,5 +7,5 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import java.util.List;
 
 @Document(collection = "results")
-record ResultsEntity(@Id ResultsId id, List<Result> results) {
+record ResultsEntity(@Id LeagueSeasonRoundId id, List<Result> results) {
 }

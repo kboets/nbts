@@ -19,7 +19,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @SpringJUnitConfig
-@ContextConfiguration(classes = {ResultService.class, NbtsCacheConfiguration.class})
+@ContextConfiguration(classes = {ResultService.class, CurrentRoundService.class, NbtsCacheConfiguration.class})
 class ResultServiceTest {
 
     @Autowired
@@ -46,7 +46,7 @@ class ResultServiceTest {
     void getResultsByLeagueAndSeason_shouldUseStoredResultsForCurrentRound() {
         when(roundClientService.getRoundByLeagueAndSeason(300, 2026)).thenReturn(6);
         List<Result> storedResults = List.of(result(6, true));
-        ResultsId id = new ResultsId(300, 2026, 6);
+        LeagueSeasonRoundId id = new LeagueSeasonRoundId(300, 2026, 6);
         when(resultsRepository.findById(id)).thenReturn(Optional.of(new ResultsEntity(id, storedResults)));
 
         List<Result> results = resultService.getResultsByLeagueAndSeason(300, 2026);
@@ -67,8 +67,8 @@ class ResultServiceTest {
         List<Result> results = resultService.getResultsByLeagueAndSeason(301, 2026);
 
         assertThat(results).isEqualTo(markedResults);
-        verify(resultsRepository).findById(new ResultsId(301, 2026, 6));
-        verify(resultsRepository).save(new ResultsEntity(new ResultsId(301, 2026, 6), markedResults));
+        verify(resultsRepository).findById(new LeagueSeasonRoundId(301, 2026, 6));
+        verify(resultsRepository).save(new ResultsEntity(new LeagueSeasonRoundId(301, 2026, 6), markedResults));
     }
 
     @Test
