@@ -44,7 +44,7 @@ class ForecastRepositoryIntegrationTest {
                     ForecastRound id = new ForecastRound(7, 42, 2025);
                     ForecastRound otherSeason = new ForecastRound(7, 42, 2026);
                     ForecastDetail detail = new ForecastDetail(LocalDate.of(2025, 5, 1),
-                            "Home", "Home", "Away", 3, 2, 5, "<p>5</p>");
+                            "Home", "Home", "Away", 3, 2, 5, null, 5, "<p>5</p>");
                     Forecast forecast = new Forecast("League", "BE", 7, List.of(detail));
                     ForecastEntity entity = new ForecastEntity(id, List.of(forecast));
                     ForecastEntity other = new ForecastEntity(otherSeason, List.of(forecast));

@@ -57,12 +57,35 @@ public class ForecastEventHandler {
                    rawData.league().countryCode(),
                    calculationContexts.getFirst().nextMatch().round(),
                    forecastDetails);
+           //B. Calculate all forecast details before matching opponents.
+           List<ForecastForMatch> detailsByMatch = new ArrayList<>();
            for (var context : calculationContexts) {
-               //B. call the points engine rule
                CalculationContext resultContext = pointsCalculationEngine.calculateTotalPoints(context);
-               int totalPoints = resultContext.teamScore() + resultContext.opponentRankScore();
-               ForecastDetail forecastDetail = new ForecastDetail(resultContext.nextMatch().matchDate(), resultContext.nextMatch().homeTeam(), resultContext.team(), resultContext.opponent(), resultContext.teamScore(), resultContext.opponentRankScore(), totalPoints, resultContext.calculationHtml());
-               forecastDetails.add(forecastDetail);
+               int totalOwnPoints = resultContext.teamScore() + resultContext.opponentRankScore();
+               ForecastDetail detail = new ForecastDetail(resultContext.nextMatch().matchDate(), resultContext.nextMatch().homeTeam(),
+                       resultContext.team(), resultContext.opponent(), resultContext.teamScore(), resultContext.opponentRankScore(),
+                       totalOwnPoints, null, totalOwnPoints, resultContext.calculationHtml());
+               detailsByMatch.add(new ForecastForMatch(resultContext.nextMatch().resultId(), detail));
+           }
+           for (var forecastForMatch : detailsByMatch) {
+               ForecastDetail ownDetail = forecastForMatch.detail();
+               Integer opponentPoints = detailsByMatch.stream()
+                       .filter(candidate -> candidate.matchId() == forecastForMatch.matchId())
+                       .map(ForecastForMatch::detail)
+                       .filter(candidate -> candidate.team().equals(ownDetail.opponent())
+                               && ownDetail.team().equals(candidate.opponent()))
+                       .map(ForecastDetail::totalOwnPoints)
+                       .findFirst().orElse(null);
+               ForecastDetail detail = ownDetail;
+               if (opponentPoints != null) {
+                   detail = detail.withTotalOpponentPoints(opponentPoints);
+                   String calculationHtml = detail.calculationHtml()
+                           + "<h3>Eind score inclusief tegenstander</h3><p>"
+                           + detail.totalOwnPoints() + " - (" + opponentPoints + ") = <b>"
+                           + detail.totalPoints() + "</b></p>";
+                   detail = detail.withCalculationHtml(calculationHtml);
+               }
+               forecastDetails.add(detail);
            }
            forecast = forecast.withForecastDetails(forecastDetails);
            forecasts.add(forecast);
@@ -71,5 +94,8 @@ public class ForecastEventHandler {
            log.info("[FORECASTS] Forecast successful created for league and round : {}, {}", rawData.league().name(), rawData.currentRound());
            forecastService.saveForecast(forecastRound, forecasts);
         }
+
     }
+
+    private record ForecastForMatch(int matchId, ForecastDetail detail) {}
 }

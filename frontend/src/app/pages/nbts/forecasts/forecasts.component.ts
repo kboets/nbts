@@ -26,6 +26,8 @@ interface ForecastTreeRow {
     nextMatchDate: string;
     teamScore: number | null;
     opponentRankScore: number | null;
+    totalOwnPoints: number | null;
+    totalOpponentPoints: number | null;
     totalPoints: number | null;
     calculationHtml: string;
 }
@@ -91,6 +93,8 @@ export class ForecastsComponent implements OnInit {
                         nextMatchDate: detail.nextMatchDate,
                         teamScore: detail.teamScore ?? null,
                         opponentRankScore: detail.opponentRankScore ?? null,
+                        totalOwnPoints: detail.totalOwnPoints ?? null,
+                        totalOpponentPoints: detail.totalOpponentPoints ?? null,
                         totalPoints: detail.totalPoints,
                         calculationHtml: detail.calculationHtml ?? ''
                     },
@@ -110,6 +114,8 @@ export class ForecastsComponent implements OnInit {
                     nextMatchDate: '',
                     teamScore: null,
                     opponentRankScore: null,
+                    totalOwnPoints: null,
+                    totalOpponentPoints: null,
                     totalPoints: null,
                     calculationHtml: ''
                 },
@@ -237,6 +243,8 @@ export class ForecastsComponent implements OnInit {
                 nextMatchDate: '',
                 teamScore: null,
                 opponentRankScore: null,
+                totalOwnPoints: null,
+                totalOpponentPoints: null,
                 totalPoints: null,
                 calculationHtml: ''
             },

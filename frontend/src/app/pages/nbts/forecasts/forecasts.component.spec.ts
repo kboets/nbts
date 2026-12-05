@@ -15,11 +15,15 @@ describe('ForecastsComponent calculation dialog', () => {
             leagueName: 'League', countryCode: 'BE', round: 2,
             forecastDetails: [
                 {team: 'Team A', opponent: 'Team B', nextMatchHomeTeam: 'Team A',
-                    nextMatchDate: '2026-01-01', totalPoints: 42, calculationHtml: '<p>Calculation A</p>'},
+                    nextMatchDate: '2026-01-01', totalOwnPoints: 62, totalOpponentPoints: 20,
+                    totalPoints: 42, calculationHtml: '<p>Calculation A</p>'},
                 {team: 'Team B', opponent: 'Team A', nextMatchHomeTeam: 'Team A',
-                    nextMatchDate: '2026-01-01', totalPoints: 20, calculationHtml: '<p>Calculation B</p>'},
+                    nextMatchDate: '2026-01-01', totalOwnPoints: 20, totalOpponentPoints: 0,
+                    totalPoints: 20, calculationHtml: '<p>Calculation B</p>'},
                 {team: 'Team C', opponent: 'Team D', nextMatchHomeTeam: 'Team C',
-                    nextMatchDate: '2026-01-01', totalPoints: 10}
+                    nextMatchDate: '2026-01-01', totalPoints: 10},
+                {team: 'Team D', opponent: 'Team C', nextMatchHomeTeam: 'Team C',
+                    nextMatchDate: '2026-01-01', totalOwnPoints: 1, totalOpponentPoints: -5, totalPoints: 6}
             ]
         };
         await TestBed.configureTestingModule({
@@ -43,6 +47,16 @@ describe('ForecastsComponent calculation dialog', () => {
         const buttons = fixture.nativeElement.querySelectorAll('button[aria-label^="Toon scoreberekening"]') as NodeListOf<HTMLButtonElement>;
         expect(buttons.length).toBe(2);
         expect(buttons[0].closest('td')?.textContent).toContain('42');
+        expect(buttons[1].closest('td')?.textContent).toContain('20');
+        expect(buttons[0].closest('td')?.querySelector('div')?.textContent?.trim()).toBe('(62 - 20)');
+        expect(buttons[1].closest('td')?.querySelector('div')?.textContent?.trim()).toBe('(20 - 0)');
+        const teamCRow = Array.from(fixture.nativeElement.querySelectorAll('tr') as NodeListOf<HTMLTableRowElement>)
+            .find(row => row.textContent?.includes('Team C'));
+        expect(teamCRow?.lastElementChild?.textContent?.trim()).toBe('10');
+        const teamDRow = Array.from(fixture.nativeElement.querySelectorAll('tr') as NodeListOf<HTMLTableRowElement>)
+            .find(row => row.textContent?.includes('Team D') && row.cells[1]?.textContent?.trim() === 'Team D');
+        expect(teamDRow?.lastElementChild?.textContent).toContain('6');
+        expect(teamDRow?.lastElementChild?.querySelector('div')?.textContent?.trim()).toBe('(1 + 5)');
         expect(fixture.nativeElement.textContent).not.toContain('Calculation A');
 
         buttons[0].click();
