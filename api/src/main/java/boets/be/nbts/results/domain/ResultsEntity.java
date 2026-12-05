@@ -6,6 +6,9 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.util.List;
 
+/**
+ * The results of one round of a league and season.
+ */
 @Document(collection = "results")
 record ResultsEntity(@Id LeagueSeasonRoundId id, List<Result> results) {
 }
