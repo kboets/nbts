@@ -33,6 +33,9 @@ nbts:
     key: ${RAPID_API_KEY}
   restCountries:
     key: ${REST_COUNTRIES_API_KEY}
+  cache:
+    # how long results and standings stay in memory before MongoDB (and its refresh rules) is consulted again
+    results-ttl: 10m
 
 server:
   servlet:
