@@ -19,7 +19,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @SpringJUnitConfig
-@ContextConfiguration(classes = {StandingService.class, CurrentRoundService.class, NbtsCacheConfiguration.class})
+@ContextConfiguration(classes = {StandingService.class, RoundService.class, NbtsCacheConfiguration.class})
 class StandingServiceTest {
 
     @Autowired

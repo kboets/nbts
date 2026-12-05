@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ResultsRepositoryIntegrationTest {
 
     @Test
-    void savesAndReadsResultsByLeagueSeasonAndCurrentRound() {
+    void savesResultsPerRoundAndFindsAllRoundsOfLeagueAndSeason() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(MongoAutoConfiguration.class, DataMongoAutoConfiguration.class,
                         DataMongoRepositoriesAutoConfiguration.class))
@@ -34,17 +34,23 @@ class ResultsRepositoryIntegrationTest {
                             LocalDate.of(2026, 4, 4), "FT", true, false, 5, false);
                     Result upcoming = new Result(1494119, "Allsvenskan", "AIK", "Malmo FF", null, null,
                             LocalDate.of(2026, 4, 11), "NS", false, false, 6, true);
-                    LeagueSeasonRoundId round6 = new LeagueSeasonRoundId(113, 2026, 6);
-                    LeagueSeasonRoundId round7 = new LeagueSeasonRoundId(113, 2026, 7);
-                    LeagueSeasonRoundId otherSeason = new LeagueSeasonRoundId(113, 2025, 6);
+                    ResultsEntity round5 = new ResultsEntity(new LeagueSeasonRoundId(113, 2026, 5), List.of(played));
+                    ResultsEntity round6 = new ResultsEntity(new LeagueSeasonRoundId(113, 2026, 6), List.of(upcoming));
+                    ResultsEntity otherSeason = new ResultsEntity(new LeagueSeasonRoundId(113, 2025, 5), List.of(played));
+                    ResultsEntity otherLeague = new ResultsEntity(new LeagueSeasonRoundId(39, 2026, 5), List.of(played));
 
-                    repository.save(new ResultsEntity(round6, List.of(played, upcoming)));
-                    repository.save(new ResultsEntity(otherSeason, List.of(played)));
+                    repository.saveAll(List.of(round5, round6, otherSeason, otherLeague));
 
-                    assertThat(repository.findById(round6)).contains(new ResultsEntity(round6, List.of(played, upcoming)));
-                    assertThat(repository.findById(otherSeason)).contains(new ResultsEntity(otherSeason, List.of(played)));
-                    assertThat(repository.findById(round7)).isEmpty();
-                    assertThat(repository.count()).isEqualTo(2);
+                    assertThat(repository.existsById(new LeagueSeasonRoundId(113, 2026, 6))).isTrue();
+                    assertThat(repository.existsById(new LeagueSeasonRoundId(113, 2026, 7))).isFalse();
+                    assertThat(repository.findById(round6.id())).contains(round6);
+                    assertThat(repository.findByLeagueIdAndSeason(113, 2026)).containsExactlyInAnyOrder(round5, round6);
+
+                    // saving a round again replaces its results
+                    ResultsEntity round6Updated = new ResultsEntity(round6.id(), List.of(upcoming, played));
+                    repository.save(round6Updated);
+                    assertThat(repository.findById(round6.id())).contains(round6Updated);
+                    assertThat(repository.count()).isEqualTo(4);
                 });
     }
 

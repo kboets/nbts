@@ -11,7 +11,7 @@ import java.time.LocalDate;
  */
 @Service
 @RequiredArgsConstructor
-class CurrentRoundService {
+class RoundService {
 
     private final RoundClient roundClientService;
     private final CurrentRoundRepository currentRoundRepository;

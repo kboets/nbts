@@ -31,12 +31,12 @@ public class RoundClientService extends RapidApiClient implements RoundClient {
         ));
 
         if (response.response() != null && !response.response().isEmpty()) {
-            String roundString = response.response().getFirst();
-            return Integer.parseInt(roundString.substring(roundString.lastIndexOf('-') + 1).trim());
+            return RoundClient.extractRoundNumber(response.response().getFirst());
         } else {
             log.error("No current round found for league {} and season {}", leagueId, season);
             return 0;
         }
 
     }
+
 }

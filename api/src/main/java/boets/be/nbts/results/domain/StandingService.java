@@ -15,13 +15,13 @@ import java.util.List;
 public class StandingService {
 
     private final StandingClient standingClientService;
-    private final CurrentRoundService currentRoundService;
+    private final RoundService roundService;
     private final StandingsRepository standingsRepository;
 
     @Cacheable(value = "standings", key = "#league + ':' + #season")
     public List<Standing> getStandingsByLeagueAndSeason(int league, int season) {
         // get the current round (persisted per day and league)
-        int currentRound = currentRoundService.getCurrentRound(league, season);
+        int currentRound = roundService.getCurrentRound(league, season);
         LeagueSeasonRoundId id = new LeagueSeasonRoundId(league, season, currentRound);
 
         // standings already persisted for this league, season and current round

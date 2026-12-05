@@ -31,7 +31,6 @@ class RoundClientServiceTest {
 
     @Value("classpath:/boets/be/nbts/round/roundsByLeagueAndSeason.json")
     private Resource roundResource;
-
     @TestConfiguration
     static class TestConfig {
         @Bean
