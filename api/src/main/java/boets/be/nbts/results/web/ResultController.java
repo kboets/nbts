@@ -25,14 +25,14 @@ public class ResultController {
 
     @GetMapping("/results/{leagueId}/{season}")
     public ResponseEntity<List<Result>> getResultsByLeagueAndSeason(@PathVariable int leagueId, @PathVariable int season) {
-        log.info("Fetching results for league {} and season {}", leagueId, season);
+        log.debug("Fetching results for league {} and season {}", leagueId, season);
         var results = resultService.getResultsByLeagueAndSeason(leagueId, season);
         return ResponseEntity.ok(results);
     }
 
     @GetMapping("/currentRound/{leagueId}/{season}")
     public ResponseEntity<Integer> getCurrentRoundForLeagueAndSeason(@PathVariable int leagueId, @PathVariable int season) {
-        log.info("Getting current round for league {} and season {}", leagueId, season);
+        log.debug("Getting current round for league {} and season {}", leagueId, season);
         Optional<Result> currentRound = resultForecastApi.getCurrentRound(leagueId, season);
         return currentRound.map(result -> ResponseEntity.ok(result.round())).orElseGet(() -> ResponseEntity.notFound().build());
     }

@@ -22,7 +22,7 @@ public class StandingController {
 
     @GetMapping("/standings/{leagueId}/{season}")
     public ResponseEntity<List<Standing>> getStandingsByLeagueAndSeason(@PathVariable int leagueId, @PathVariable int season) {
-        log.info("Fetching standings for league {} and season {}", leagueId, season);
+        log.debug("Fetching standings for league {} and season {}", leagueId, season);
         var standings = standingService.getStandingsByLeagueAndSeason(leagueId, season);
         return ResponseEntity.ok(standings);
     }

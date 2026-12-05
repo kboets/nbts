@@ -135,6 +135,9 @@ class HomeMatchFixtureTest {
         ForecastDetail detail = service.getForecasts(113, 17, 2026).getFirst().forecastDetails().stream()
                 .filter(item -> item.team().equals("Kalmar FF"))
                 .findFirst().orElseThrow();
+        ForecastDetail opponent = service.getForecasts(113, 17, 2026).getFirst().forecastDetails().stream()
+                .filter(item -> item.team().equals("Hammarby FF"))
+                .findFirst().orElseThrow();
         assertThat(detail.calculationHtml())
                 .contains("<p><small><b>1. Winst tegen Mjallby AIF (25/07/2026)</b></small></p><p>Score: 20 + (16 - 2) + 20 (booster) = 54</p>")
                 .contains("<p><small><b>2. Gelijkspel tegen Malmo FF (20/07/2026)</b></small></p><p>Score: 5 + (16 - 5) = 16</p>")
@@ -152,8 +155,11 @@ class HomeMatchFixtureTest {
                         "Berekening uitwedstrijden", "Eind score uit wedstrijd : -18",
                         "Volgende wedstrijd is thuis", ">Eind score</span>")
                 .contains("<h3 class=\"aligncenter\" style=\"color: #5e9ca0; text-align: left;\"><span style=\"color: #333300;\">Eind score</span></h3>")
-                .endsWith("<p>94 - 18 + 10 = <b>86</b></p>");
-        assertThat(detail.totalPoints()).isEqualTo(86);
+                .contains("<p>94 - 18 + 10 = <b>86</b></p>")
+                .endsWith("<p>86 - (" + opponent.totalOwnPoints() + ") = <b>" + detail.totalPoints() + "</b></p>");
+        assertThat(detail.totalOwnPoints()).isEqualTo(86);
+        assertThat(detail.totalOpponentPoints()).isEqualTo(opponent.totalOwnPoints());
+        assertThat(detail.totalPoints()).isEqualTo(86 - opponent.totalOwnPoints());
         server.verify();
     }
 

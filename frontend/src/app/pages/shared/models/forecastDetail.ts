@@ -5,6 +5,8 @@ export interface ForecastDetail {
     opponent: string;
     teamScore?: number;
     opponentRankScore?: number;
+    totalOwnPoints?: number;
+    totalOpponentPoints?: number | null;
     totalPoints: number;
     calculationHtml?: string;
 }

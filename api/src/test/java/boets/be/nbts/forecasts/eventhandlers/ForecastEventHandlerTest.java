@@ -57,6 +57,8 @@ class ForecastEventHandlerTest {
         assertThat(saved.getValue().forecasts()).isEqualTo(forecasts);
         assertThat(forecasts).hasSize(1);
         assertThat(forecasts.getFirst().forecastDetails()).singleElement().satisfies(detail -> {
+            assertThat(detail.totalOwnPoints()).isEqualTo(130);
+            assertThat(detail.totalOpponentPoints()).isNull();
             assertThat(detail.totalPoints()).isEqualTo(130);
             assertThat(detail.calculationHtml())
                     .containsSubsequence("Berekening thuiswedstrijden", "Eind score thuis wedstrijd : 55",
@@ -67,5 +69,36 @@ class ForecastEventHandlerTest {
                             "<p>Volgende wedstrijd is thuis</p><p><b>A</b> - C: voeg extra punten toe: 10</p>")
                     .endsWith("<p>55 + 65 + 10 = <b>130</b></p>");
         });
+    }
+
+    @Test
+    void subtractsEachOpponentsOwnPointsAfterBothScoresAreCalculated() {
+        ForecastService service = mock(ForecastService.class);
+        PointsCalculationEngine engine = mock(PointsCalculationEngine.class);
+        Result next = new Result(2, "League", "A", "B", null, null,
+                LocalDate.of(2026, 1, 8), "NS", false, false, 2, true);
+        ForecastRawData raw = new ForecastRawData(new ForecastLeague(1, "League", 2026, "BE"),
+                List.of(next), List.of(), 1);
+        CalculationContext a = new CalculationContext(2, "A", "B", 30, 10, next, List.of(), List.of(), "<p>A</p>");
+        CalculationContext b = new CalculationContext(2, "B", "A", -5, 5, next, List.of(), List.of(), "<p>B</p>");
+        when(service.canForecastResults(raw.results())).thenReturn(true);
+        when(service.prepareDataForForecasting(raw)).thenReturn(List.of(a, b));
+        when(engine.calculateTotalPoints(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        new ForecastEventHandler(service, engine).onForecastDataCollected(new ForecastCollectedEvent(List.of(raw)));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<Forecast>> saved = ArgumentCaptor.forClass(List.class);
+        verify(service).saveForecast(any(), saved.capture());
+        var details = saved.getValue().getFirst().forecastDetails();
+        assertThat(details).hasSize(2);
+        assertThat(details.getFirst().totalOwnPoints()).isEqualTo(40);
+        assertThat(details.getFirst().totalOpponentPoints()).isZero();
+        assertThat(details.getFirst().totalPoints()).isEqualTo(40);
+        assertThat(details.getFirst().calculationHtml()).endsWith("<p>40 - (0) = <b>40</b></p>");
+        assertThat(details.get(1).totalOwnPoints()).isZero();
+        assertThat(details.get(1).totalOpponentPoints()).isEqualTo(40);
+        assertThat(details.get(1).totalPoints()).isEqualTo(-40);
+        assertThat(details.get(1).calculationHtml()).endsWith("<p>0 - (40) = <b>-40</b></p>");
     }
 }
