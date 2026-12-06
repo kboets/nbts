@@ -233,7 +233,7 @@ class ResultServiceTest {
 
     @Test
     void getResultsByLeagueAndSeason_shouldUsePersistedCurrentRoundOfToday() {
-        CurrentRoundId id = new CurrentRoundId(LocalDate.now(), 200);
+        CurrentRoundId id = CurrentRoundId.of(LocalDate.now(), 200);
         when(currentRoundRepository.findById(id)).thenReturn(Optional.of(new CurrentRoundEntity(id, 9)));
         when(resultClientService.getResultsByLeagueAndSeason(200, 2026)).thenReturn(List.of());
 
@@ -246,7 +246,7 @@ class ResultServiceTest {
 
     @Test
     void getResultsByLeagueAndSeason_shouldPersistFetchedCurrentRound() {
-        CurrentRoundId id = new CurrentRoundId(LocalDate.now(), 201);
+        CurrentRoundId id = CurrentRoundId.of(LocalDate.now(), 201);
         when(currentRoundRepository.findById(id)).thenReturn(Optional.empty());
         when(roundClientService.getRoundByLeagueAndSeason(201, 2026)).thenReturn(4);
         when(resultClientService.getResultsByLeagueAndSeason(201, 2026)).thenReturn(List.of());
