@@ -13,7 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 
 @Slf4j
@@ -58,12 +60,22 @@ public class DataIngestionService {
                     int currentRoundNumber = currentRound.map(Result::round).orElse(0);
                     return new ForecastRawData(league, results, standings, currentRoundNumber);
                  }, forecastIngestionExecutor)
+                        // a league whose data could not be collected (e.g. API limit reached) is skipped in this run;
+                        // the other leagues are still forecasted and the next run tries the league again
+                        .exceptionally(failure -> {
+                            Throwable cause = failure instanceof CompletionException && failure.getCause() != null
+                                    ? failure.getCause() : failure;
+                            log.warn("[FORECASTS] Skipping league {} ({}) in this run: {}",
+                                    league.name(), league.leagueId(), cause.toString());
+                            return null;
+                        })
                 ).toList();
 
         //3. Wait for all external calls to finish
         log.info("[FORECASTS] Waiting for all external calls to finish");
         var rawDataList = futures.stream()
                 .map(CompletableFuture::join)
+                .filter(Objects::nonNull)
                 .toList();
 
         //4. Publish event across Spring Modulith boundary

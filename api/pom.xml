@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>boets.be</groupId>
 	<artifactId>nbts</artifactId>
-	<version>0.16.0</version>
+	<version>0.17.0</version>
 	<name/>
 	<description/>
 	<properties>
@@ -29,6 +29,14 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-mongodb</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework</groupId>
+			<artifactId>spring-context-support</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.github.ben-manes.caffeine</groupId>
+			<artifactId>caffeine</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

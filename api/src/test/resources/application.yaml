@@ -14,5 +14,7 @@ spring:
 nbts:
   rapidApi:
     key: test-rapid-api-key
+    min-interval: 0s
+    retry-wait: 0s
   restCountries:
     key: test-rest-countries-key
