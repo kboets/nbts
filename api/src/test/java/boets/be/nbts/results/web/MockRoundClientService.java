@@ -31,8 +31,7 @@ public class MockRoundClientService implements RoundClient {
             String contentAsString = resource.getContentAsString(UTF_8);
             // map the content to a list of Result objects using your preferred JSON library
             RoundApiResponse apiResponse = jsonMapper.readValue(contentAsString, new TypeReference<>() {});
-            String roundString = apiResponse.response().getFirst();
-            return Integer.parseInt(roundString.substring(roundString.lastIndexOf('-') + 1).trim());
+            return RoundClient.extractRoundNumber(apiResponse.response().getFirst());
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

@@ -1,6 +1,6 @@
 package boets.be.nbts.results.web;
 
-import boets.be.nbts.admin.AdminService;
+import boets.be.nbts.common.RapidApiGatekeeper;
 import boets.be.nbts.common.RapidApiClient;
 import boets.be.nbts.results.domain.models.Result;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,8 +16,8 @@ import java.util.Map;
 public class ResultClientService extends RapidApiClient implements ResultClient {
 
     public ResultClientService(RestClient.Builder restClientBuilder,
-                               @Value("${nbts.rapidApi.key}") String apiKey, AdminService adminService) {
-        super(restClientBuilder, apiKey, adminService);
+                               @Value("${nbts.rapidApi.key}") String apiKey, RapidApiGatekeeper gatekeeper) {
+        super(restClientBuilder, apiKey, gatekeeper);
     }
 
     @Override

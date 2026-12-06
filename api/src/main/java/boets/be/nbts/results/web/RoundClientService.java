@@ -1,6 +1,6 @@
 package boets.be.nbts.results.web;
 
-import boets.be.nbts.admin.AdminService;
+import boets.be.nbts.common.RapidApiGatekeeper;
 import boets.be.nbts.common.RapidApiClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,8 +17,8 @@ public class RoundClientService extends RapidApiClient implements RoundClient {
 
 
     protected RoundClientService(RestClient.Builder restClientBuilder, @Value("${nbts.rapidApi.key}") String apiKey,
-                                 AdminService adminService) {
-        super(restClientBuilder, apiKey, adminService);
+                                 RapidApiGatekeeper gatekeeper) {
+        super(restClientBuilder, apiKey, gatekeeper);
     }
 
     @Override
@@ -31,12 +31,12 @@ public class RoundClientService extends RapidApiClient implements RoundClient {
         ));
 
         if (response.response() != null && !response.response().isEmpty()) {
-            String roundString = response.response().getFirst();
-            return Integer.parseInt(roundString.substring(roundString.lastIndexOf('-') + 1).trim());
+            return RoundClient.extractRoundNumber(response.response().getFirst());
         } else {
             log.error("No current round found for league {} and season {}", leagueId, season);
             return 0;
         }
 
     }
+
 }

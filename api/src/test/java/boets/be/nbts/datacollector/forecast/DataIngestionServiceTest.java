@@ -1,5 +1,6 @@
 package boets.be.nbts.datacollector.forecast;
 
+import boets.be.nbts.common.ApiQuotaExceededException;
 import boets.be.nbts.config.ForecastIngestionExecutorConfiguration;
 import boets.be.nbts.datacollector.models.ForecastCollectedEvent;
 import boets.be.nbts.datacollector.models.ForecastRawData;
@@ -13,14 +14,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.PayloadApplicationEvent;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executor;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -86,15 +86,32 @@ class DataIngestionServiceTest {
     }
 
     @Test
-    void ingestionPropagatesWorkerFailureWithoutPublishingAnEvent() {
+    void ingestionSkipsLeagueThatFailsAndPublishesTheOthers() {
+        ForecastLeague failingLeague = new ForecastLeague(1, "Failing League", 2026, "BE");
+        ForecastLeague league = new ForecastLeague(2, "League", 2026, "SE");
+        when(leagues.getSelectedLeaguesForForecasting()).thenReturn(List.of(failingLeague, league));
+        when(results.getResultsForForecasting(1, 2026))
+                .thenThrow(new ApiQuotaExceededException(LocalDate.of(2026, 12, 6), 100));
+        Result currentRound = mock(Result.class);
+        when(currentRound.round()).thenReturn(12);
+        when(results.getResultsForForecasting(2, 2026)).thenReturn(List.of(currentRound));
+        when(results.getStandingsForForecasting(2, 2026)).thenReturn(List.of());
+        when(results.getCurrentRound(2, 2026)).thenReturn(Optional.of(currentRound));
+
+        service.triggerDataIngestion();
+
+        assertThat(events).containsExactly(new ForecastCollectedEvent(
+                List.of(new ForecastRawData(league, List.of(currentRound), List.of(), 12))));
+    }
+
+    @Test
+    void ingestionPublishesNothingWhenAllLeaguesFail() {
         when(leagues.getSelectedLeaguesForForecasting())
                 .thenReturn(List.of(new ForecastLeague(1, "League", 2026, "BE")));
         when(results.getResultsForForecasting(1, 2026)).thenThrow(new IllegalStateException("API failed"));
 
-        assertThatThrownBy(service::triggerDataIngestion)
-                .isInstanceOf(CompletionException.class)
-                .hasCauseInstanceOf(IllegalStateException.class)
-                .hasRootCauseMessage("API failed");
+        service.triggerDataIngestion();
+
         assertThat(events).isEmpty();
     }
 }
