@@ -2,6 +2,7 @@ package boets.be.nbts.results.web;
 
 import boets.be.nbts.admin.AdminService;
 import boets.be.nbts.admin.domain.models.ApiCounter;
+import boets.be.nbts.common.RapidApiGatekeeper;
 import boets.be.nbts.results.domain.models.Standing;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -29,7 +30,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 @RestClientTest(StandingClientService.class)
-@Import(StandingClientServiceTest.TestConfig.class)
+@Import({StandingClientServiceTest.TestConfig.class, RapidApiGatekeeper.class})
 class StandingClientServiceTest {
 
     @Value("classpath:/boets/be/nbts/results/web/standingForLeague.json")

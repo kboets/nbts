@@ -5,11 +5,14 @@ import boets.be.nbts.results.domain.models.Result;
 import boets.be.nbts.results.web.ResultClient;
 import boets.be.nbts.results.web.RoundClient;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -47,6 +50,32 @@ class ResultServiceTest {
                 matchDate, "NS", false, false, round, false);
     }
 
+    /**
+     * Round stored a moment ago.
+     */
+    private static ResultsEntity stored(int leagueId, int round, List<Result> results) {
+        return stored(leagueId, round, results, Instant.now());
+    }
+
+    private static ResultsEntity stored(int leagueId, int round, List<Result> results, Instant fetchedAt) {
+        return new ResultsEntity(new LeagueSeasonRoundId(leagueId, 2026, round), results, fetchedAt);
+    }
+
+    /**
+     * Verifies the saved rounds and their results, all with the same fetch time of the current call.
+     */
+    @SuppressWarnings("unchecked")
+    private void verifySaved(Instant before, ResultsEntity... expected) {
+        ArgumentCaptor<List<ResultsEntity>> saved = ArgumentCaptor.forClass(List.class);
+        verify(resultsRepository).saveAll(saved.capture());
+        assertThat(saved.getValue())
+                .usingRecursiveFieldByFieldElementComparatorIgnoringFields("fetchedAt")
+                .containsExactly(expected);
+        assertThat(saved.getValue()).extracting(ResultsEntity::fetchedAt)
+                .allSatisfy(fetchedAt -> assertThat(fetchedAt).isBetween(before, Instant.now()))
+                .containsOnly(saved.getValue().getFirst().fetchedAt());
+    }
+
     @Test
     void getResultsByLeagueAndSeason_shouldReturnStoredResultsOfAllRoundsWhenCurrentRoundIsStored() {
         when(roundClientService.getRoundByLeagueAndSeason(300, 2026)).thenReturn(6);
@@ -55,9 +84,9 @@ class ResultServiceTest {
         Result round7 = notStarted(7, LocalDate.now().plusDays(7));
         // stored rounds come back in any order; results are returned ordered by round
         when(resultsRepository.findByLeagueIdAndSeason(300, 2026)).thenReturn(List.of(
-                new ResultsEntity(new LeagueSeasonRoundId(300, 2026, 7), List.of(round7)),
-                new ResultsEntity(new LeagueSeasonRoundId(300, 2026, 5), List.of(round5)),
-                new ResultsEntity(new LeagueSeasonRoundId(300, 2026, 6), List.of(round6))));
+                stored(300, 7, List.of(round7)),
+                stored(300, 5, List.of(round5)),
+                stored(300, 6, List.of(round6))));
 
         List<Result> results = resultService.getResultsByLeagueAndSeason(300, 2026);
 
@@ -71,8 +100,8 @@ class ResultServiceTest {
         when(roundClientService.getRoundByLeagueAndSeason(303, 2026)).thenReturn(6);
         // a match of the current round played later today, and a future round with a past date (postponed into the future round)
         List<ResultsEntity> storedRounds = List.of(
-                new ResultsEntity(new LeagueSeasonRoundId(303, 2026, 6), List.of(notStarted(6, LocalDate.now()))),
-                new ResultsEntity(new LeagueSeasonRoundId(303, 2026, 7), List.of(notStarted(7, LocalDate.now().minusDays(1)))));
+                stored(303, 6, List.of(notStarted(6, LocalDate.now())), Instant.now().minus(Duration.ofDays(1))),
+                stored(303, 7, List.of(notStarted(7, LocalDate.now().minusDays(1))), Instant.now().minus(Duration.ofDays(1))));
         when(resultsRepository.findByLeagueIdAndSeason(303, 2026)).thenReturn(storedRounds);
 
         resultService.getResultsByLeagueAndSeason(303, 2026);
@@ -83,20 +112,55 @@ class ResultServiceTest {
     @Test
     void getResultsByLeagueAndSeason_shouldFetchAgainWhenStoredMatchOfPastRoundIsNotStartedAfterItsDate() {
         when(roundClientService.getRoundByLeagueAndSeason(304, 2026)).thenReturn(6);
+        // fetched longer ago than the overdue refresh interval (3h)
+        Instant fourHoursAgo = Instant.now().minus(Duration.ofHours(4));
         when(resultsRepository.findByLeagueIdAndSeason(304, 2026)).thenReturn(List.of(
-                new ResultsEntity(new LeagueSeasonRoundId(304, 2026, 5), List.of(notStarted(5, LocalDate.now().minusDays(1)))),
-                new ResultsEntity(new LeagueSeasonRoundId(304, 2026, 6), List.of(result(6, true)))));
+                stored(304, 5, List.of(notStarted(5, LocalDate.now().minusDays(1))), fourHoursAgo),
+                stored(304, 6, List.of(result(6, true)), fourHoursAgo)));
         List<Result> fetchedResults = List.of(result(5, false), result(6, false));
         List<Result> markedResults = List.of(result(5, false), result(6, true));
         when(resultClientService.getResultsByLeagueAndSeason(304, 2026)).thenReturn(fetchedResults);
         when(resultClientService.markCurrentRound(fetchedResults, 6)).thenReturn(markedResults);
+        Instant before = Instant.now();
 
         List<Result> results = resultService.getResultsByLeagueAndSeason(304, 2026);
 
         assertThat(results).isEqualTo(markedResults);
-        verify(resultsRepository).saveAll(List.of(
-                new ResultsEntity(new LeagueSeasonRoundId(304, 2026, 5), List.of(result(5, false))),
-                new ResultsEntity(new LeagueSeasonRoundId(304, 2026, 6), List.of(result(6, true)))));
+        verifySaved(before,
+                stored(304, 5, List.of(result(5, false))),
+                stored(304, 6, List.of(result(6, true))));
+    }
+
+    @Test
+    void getResultsByLeagueAndSeason_shouldUseStoredResultsWithOverdueMatchFetchedWithinRefreshInterval() {
+        when(roundClientService.getRoundByLeagueAndSeason(305, 2026)).thenReturn(6);
+        // the overdue match is still NS, but the results were fetched only an hour ago (refresh interval is 3h)
+        Instant anHourAgo = Instant.now().minus(Duration.ofHours(1));
+        Result overdue = notStarted(5, LocalDate.now().minusDays(1));
+        when(resultsRepository.findByLeagueIdAndSeason(305, 2026)).thenReturn(List.of(
+                stored(305, 5, List.of(overdue), anHourAgo),
+                stored(305, 6, List.of(result(6, true)), anHourAgo)));
+
+        List<Result> results = resultService.getResultsByLeagueAndSeason(305, 2026);
+
+        assertThat(results).containsExactly(overdue, result(6, true));
+        verify(resultClientService, never()).getResultsByLeagueAndSeason(anyInt(), anyInt());
+    }
+
+    @Test
+    void getResultsByLeagueAndSeason_shouldFetchAgainForOverdueMatchStoredWithoutFetchTime() {
+        when(roundClientService.getRoundByLeagueAndSeason(306, 2026)).thenReturn(6);
+        // results stored before the fetch time was recorded
+        when(resultsRepository.findByLeagueIdAndSeason(306, 2026)).thenReturn(List.of(
+                stored(306, 5, List.of(notStarted(5, LocalDate.now().minusDays(1))), null),
+                stored(306, 6, List.of(result(6, true)), null)));
+        List<Result> fetchedResults = List.of(result(5, false), result(6, true));
+        when(resultClientService.getResultsByLeagueAndSeason(306, 2026)).thenReturn(fetchedResults);
+        when(resultClientService.markCurrentRound(fetchedResults, 6)).thenReturn(fetchedResults);
+
+        resultService.getResultsByLeagueAndSeason(306, 2026);
+
+        verify(resultClientService).getResultsByLeagueAndSeason(306, 2026);
     }
 
     @Test
@@ -104,7 +168,7 @@ class ResultServiceTest {
         when(roundClientService.getRoundByLeagueAndSeason(301, 2026)).thenReturn(6);
         // only an older round is stored
         when(resultsRepository.findByLeagueIdAndSeason(301, 2026)).thenReturn(List.of(
-                new ResultsEntity(new LeagueSeasonRoundId(301, 2026, 5), List.of(result(5, true)))));
+                stored(301, 5, List.of(result(5, true)))));
         List<Result> fetchedResults = List.of(result(5, false), result(6, false));
         Result round5First = result(5, false);
         Result round6 = result(6, true);
@@ -114,14 +178,15 @@ class ResultServiceTest {
         List<Result> markedResults = List.of(round5First, round6, round5Second, round7);
         when(resultClientService.getResultsByLeagueAndSeason(301, 2026)).thenReturn(fetchedResults);
         when(resultClientService.markCurrentRound(fetchedResults, 6)).thenReturn(markedResults);
+        Instant before = Instant.now();
 
         List<Result> results = resultService.getResultsByLeagueAndSeason(301, 2026);
 
         assertThat(results).isEqualTo(markedResults);
-        verify(resultsRepository).saveAll(List.of(
-                new ResultsEntity(new LeagueSeasonRoundId(301, 2026, 5), List.of(round5First, round5Second)),
-                new ResultsEntity(new LeagueSeasonRoundId(301, 2026, 6), List.of(round6)),
-                new ResultsEntity(new LeagueSeasonRoundId(301, 2026, 7), List.of(round7))));
+        verifySaved(before,
+                stored(301, 5, List.of(round5First, round5Second)),
+                stored(301, 6, List.of(round6)),
+                stored(301, 7, List.of(round7)));
     }
 
     @Test

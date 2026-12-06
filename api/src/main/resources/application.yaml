@@ -31,6 +31,15 @@ spring:
 nbts:
   rapidApi:
     key: ${RAPID_API_KEY}
+    # calls per day allowed by the subscription; further calls are refused without reaching the API
+    daily-limit: 100
+    # minimum time between two calls, so no bursts reach the API
+    min-interval: 1s
+    # wait before the single retry after "429 Too Many Requests" when the API sends no Retry-After header
+    retry-wait: 10s
+  results:
+    # an overdue match (NS after its date) triggers a new fetch of the results at most this often
+    overdue-refresh-interval: 3h
   restCountries:
     key: ${REST_COUNTRIES_API_KEY}
   cache:
