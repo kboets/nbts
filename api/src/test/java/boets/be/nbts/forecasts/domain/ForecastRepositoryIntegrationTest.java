@@ -12,6 +12,8 @@ import org.springframework.boot.data.mongodb.autoconfigure.DataMongoRepositories
 import org.springframework.boot.mongodb.autoconfigure.MongoAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -21,6 +23,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 @Testcontainers
 class ForecastRepositoryIntegrationTest {
@@ -63,6 +66,138 @@ class ForecastRepositoryIntegrationTest {
                     assertThat(repository.findById(id)).isEmpty();
                     assertThat(repository.findById(otherSeason)).contains(other);
                 });
+    }
+
+    @Test
+    void findsForecastDetailsAbovePointsOrderedDescendingWithPagination() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(MongoAutoConfiguration.class, DataMongoAutoConfiguration.class,
+                        DataMongoRepositoriesAutoConfiguration.class))
+                .withUserConfiguration(RepositoryConfiguration.class)
+                .withPropertyValues(
+                        "spring.mongodb.host=" + mongo.getHost(),
+                        "spring.mongodb.port=" + mongo.getMappedPort(27017),
+                        "spring.mongodb.database=nbts-top")
+                .run(context -> {
+                    ForecastRepository repository = context.getBean(ForecastRepository.class);
+                    repository.deleteAll();
+                    repository.save(new ForecastEntity(new ForecastRound(10, 1, 2026), List.of(
+                            new Forecast("League A", "BE", 10, List.of(detail("A1", 150), detail("A2", 100), detail("A3", 90))),
+                            new Forecast("League A", "BE", 10, List.of(detail("A4", 120))))));
+                    repository.save(new ForecastEntity(new ForecastRound(11, 2, 2026), List.of(
+                            new Forecast("League B", "NL", 11, List.of(detail("B1", 200), detail("B2", 101))))));
+
+                    Page<Forecast> first = repository.findForecastDetailsAbovePoints(100, PageRequest.of(0, 2));
+                    assertThat(first.getTotalElements()).isEqualTo(4);
+                    assertThat(first.getTotalPages()).isEqualTo(2);
+                    assertThat(first.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
+                            .containsExactly("B1", "A1");
+                    assertThat(first.getContent().getFirst().leagueName()).isEqualTo("League B");
+                    assertThat(first.getContent().getFirst().round()).isEqualTo(11);
+                    assertThat(first.getContent()).allSatisfy(f -> assertThat(f.forecastDetails()).hasSize(1));
+
+                    Page<Forecast> second = repository.findForecastDetailsAbovePoints(100, PageRequest.of(1, 2));
+                    assertThat(second.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
+                            .containsExactly("A4", "B2");
+                });
+    }
+
+    @Test
+    void findsHighestForecastDetailPerRoundOrderedDescendingWithPagination() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(MongoAutoConfiguration.class, DataMongoAutoConfiguration.class,
+                        DataMongoRepositoriesAutoConfiguration.class))
+                .withUserConfiguration(RepositoryConfiguration.class)
+                .withPropertyValues(
+                        "spring.mongodb.host=" + mongo.getHost(),
+                        "spring.mongodb.port=" + mongo.getMappedPort(27017),
+                        "spring.mongodb.database=nbts-top-per-round")
+                .run(context -> {
+                    ForecastRepository repository = context.getBean(ForecastRepository.class);
+                    repository.deleteAll();
+                    // best of round 10 league 1 sits in the second forecast of the list
+                    repository.save(new ForecastEntity(new ForecastRound(10, 1, 2026), List.of(
+                            new Forecast("League A", "BE", 10, List.of(detail("A1", 40), detail("A2", 80))),
+                            new Forecast("League A", "BE", 10, List.of(detail("A3", 95))))));
+                    repository.save(new ForecastEntity(new ForecastRound(11, 1, 2026), List.of(
+                            new Forecast("League A", "BE", 11, List.of(detail("A4", 20), detail("A5", 30))))));
+                    repository.save(new ForecastEntity(new ForecastRound(11, 2, 2026), List.of(
+                            new Forecast("League B", "NL", 11, List.of(detail("B1", 150), detail("B2", 60))))));
+                    // a round without forecasts has no highest forecast and is left out
+                    repository.save(new ForecastEntity(new ForecastRound(12, 2, 2026), List.of()));
+
+                    Page<Forecast> first = repository.findHighestForecastDetailPerRound(PageRequest.of(0, 2));
+                    assertThat(first.getTotalElements()).isEqualTo(3);
+                    assertThat(first.getTotalPages()).isEqualTo(2);
+                    assertThat(first.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
+                            .containsExactly("B1", "A3");
+                    assertThat(first.getContent()).extracting(Forecast::leagueName, Forecast::round)
+                            .containsExactly(tuple("League B", 11), tuple("League A", 10));
+                    assertThat(first.getContent()).allSatisfy(f -> assertThat(f.forecastDetails()).hasSize(1));
+
+                    Page<Forecast> second = repository.findHighestForecastDetailPerRound(PageRequest.of(1, 2));
+                    assertThat(second.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
+                            .containsExactly("A5");
+                    assertThat(second.getContent().getFirst().forecastDetails().getFirst().totalPoints()).isEqualTo(30);
+                });
+    }
+
+    @Test
+    void findsAllForecastDetailsOfNextRoundPerLeagueOrderedDescendingWithPagination() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(MongoAutoConfiguration.class, DataMongoAutoConfiguration.class,
+                        DataMongoRepositoriesAutoConfiguration.class))
+                .withUserConfiguration(RepositoryConfiguration.class)
+                .withPropertyValues(
+                        "spring.mongodb.host=" + mongo.getHost(),
+                        "spring.mongodb.port=" + mongo.getMappedPort(27017),
+                        "spring.mongodb.database=nbts-next-round")
+                .run(context -> {
+                    ForecastRepository repository = context.getBean(ForecastRepository.class);
+                    repository.deleteAll();
+                    LocalDate today = LocalDate.of(2026, 8, 15);
+                    LocalDate yesterday = today.minusDays(1);
+                    LocalDate tomorrow = today.plusDays(1);
+                    // league 1: previous season has a higher round number, but the latest season wins
+                    repository.save(new ForecastEntity(new ForecastRound(30, 1, 2025), List.of(
+                            new Forecast("League A", "BE", 30, List.of(detail("OLD_SEASON", 500, tomorrow))))));
+                    repository.save(new ForecastEntity(new ForecastRound(10, 1, 2026), List.of(
+                            new Forecast("League A", "BE", 10, List.of(detail("PLAYED", 400, tomorrow))))));
+                    // match boundary: yesterday is dropped, today and tomorrow are kept
+                    repository.save(new ForecastEntity(new ForecastRound(11, 1, 2026), List.of(
+                            new Forecast("League A", "BE", 11, List.of(detail("A1", 40, tomorrow),
+                                    detail("A2", 120, today), detail("A0_YESTERDAY", 300, yesterday))),
+                            new Forecast("League A", "BE", 11, List.of(detail("A3", 75, tomorrow))))));
+                    // league 2: only one round stored
+                    repository.save(new ForecastEntity(new ForecastRound(5, 2, 2026), List.of(
+                            new Forecast("League B", "NL", 5, List.of(detail("B1", 90, tomorrow),
+                                    detail("B2", -10, today))))));
+                    // league 3: latest round already played (e.g. end of season), so the league is left out
+                    repository.save(new ForecastEntity(new ForecastRound(20, 3, 2026), List.of(
+                            new Forecast("League C", "FR", 20, List.of(detail("STALE", 250, yesterday))))));
+
+                    Page<Forecast> first = repository.findNextRoundForecastDetails(today, PageRequest.of(0, 3));
+                    assertThat(first.getTotalElements()).isEqualTo(5);
+                    assertThat(first.getTotalPages()).isEqualTo(2);
+                    assertThat(first.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
+                            .containsExactly("A2", "B1", "A3");
+                    assertThat(first.getContent()).extracting(Forecast::leagueName, Forecast::round)
+                            .containsExactly(tuple("League A", 11), tuple("League B", 5), tuple("League A", 11));
+                    assertThat(first.getContent()).allSatisfy(f -> assertThat(f.forecastDetails()).hasSize(1));
+
+                    Page<Forecast> second = repository.findNextRoundForecastDetails(today, PageRequest.of(1, 3));
+                    assertThat(second.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
+                            .containsExactly("A1", "B2");
+                });
+    }
+
+    private static ForecastDetail detail(String team, int totalPoints) {
+        return detail(team, totalPoints, LocalDate.of(2026, 5, 1));
+    }
+
+    private static ForecastDetail detail(String team, int totalPoints, LocalDate nextMatchDate) {
+        return new ForecastDetail(nextMatchDate, team, team, "Opponent", 0, 0, totalPoints, 0,
+                totalPoints, "<p></p>");
     }
 
     @Configuration(proxyBeanMethods = false)

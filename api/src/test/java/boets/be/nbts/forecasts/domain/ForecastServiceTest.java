@@ -1,6 +1,7 @@
 package boets.be.nbts.forecasts.domain;
 
 import boets.be.nbts.datacollector.models.ForecastRawData;
+import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import boets.be.nbts.leagues.domain.models.ForecastLeague;
 import boets.be.nbts.results.domain.models.Result;
@@ -15,6 +16,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
@@ -51,6 +54,14 @@ class ForecastServiceTest {
         logAppender.stop();
     }
 
+    @Test
+    void getNextRoundForecasts_shouldOnlyAskForMatchesFromToday() {
+        PageRequest pageRequest = PageRequest.of(0, 20);
+        Page<Forecast> page = Page.empty(pageRequest);
+        when(forecastRepository.findNextRoundForecastDetails(LocalDate.now(), pageRequest)).thenReturn(page);
+
+        assertThat(forecastService.getNextRoundForecasts(pageRequest)).isSameAs(page);
+    }
 
     @Test
     void hasEnoughResultsForForecasting_shouldReturnFalseWhenCurrentRoundIsBelowSeven() {

@@ -1,0 +1,29 @@
+package boets.be.nbts.forecasts.domain;
+
+import boets.be.nbts.forecasts.domain.models.Forecast;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
+import java.time.LocalDate;
+
+public interface ForecastRepositoryCustom {
+
+    /**
+     * Find all forecast details with total points strictly above the given threshold, across all stored rounds,
+     * ordered by total points descending. Each returned {@link Forecast} contains exactly one forecast detail.
+     */
+    Page<Forecast> findForecastDetailsAbovePoints(int minPoints, Pageable pageable);
+
+    /**
+     * For every stored round (league, round, season), find the forecast detail with the highest total points,
+     * ordered by those points descending. Each returned {@link Forecast} contains exactly one forecast detail.
+     */
+    Page<Forecast> findHighestForecastDetailPerRound(Pageable pageable);
+
+    /**
+     * Find all forecast details of the next round of every league (its latest stored round: highest season, then
+     * highest round) with a next match on or after {@code fromDate}, ordered by total points descending.
+     * Each returned {@link Forecast} contains exactly one forecast detail.
+     */
+    Page<Forecast> findNextRoundForecastDetails(LocalDate fromDate, Pageable pageable);
+}

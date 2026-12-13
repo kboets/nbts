@@ -22,13 +22,13 @@ public class CountryController {
 
     @GetMapping("/countries")
     public ResponseEntity<List<Country>> getCountries() {
-        log.info("Getting all the persisted countries");
+        log.debug("Getting all the persisted countries");
         return ResponseEntity.ok(countryService.getCountries());
     }
 
     @GetMapping("/countries/selected")
     public ResponseEntity<List<Country>> getSelectedCountries() {
-        log.info("Getting all the selected countries");
+        log.debug("Getting all the selected countries");
         List<String> selectedCountryCodes = leagueService.getSelectedLeaguesCountryCodes();
         List<Country> selectedCountries = countryService.getCountries().stream()
                 .filter(country -> selectedCountryCodes.contains(country.countryCode()))

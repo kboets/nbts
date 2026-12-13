@@ -7,8 +7,11 @@ import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import boets.be.nbts.results.domain.models.Result;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -20,8 +23,33 @@ import java.util.stream.Stream;
 public class ForecastService {
 
     private final ConcurrentHashMap<ForecastRound, List<Forecast>> forecastCache = new ConcurrentHashMap<>();
+    public static final int TOP_FORECAST_MIN_POINTS = 100;
+
     private final ForecastRepository forecastRepository;
 
+    /**
+     * Get all forecast details with more than {@value #TOP_FORECAST_MIN_POINTS} total points, highest first.
+     * Each returned forecast contains exactly one forecast detail.
+     */
+    public Page<Forecast> getTopForecasts(Pageable pageable) {
+        return forecastRepository.findForecastDetailsAbovePoints(TOP_FORECAST_MIN_POINTS, pageable);
+    }
+
+    /**
+     * Get the forecast detail with the highest total points of every round, highest first.
+     * Each returned forecast contains exactly one forecast detail.
+     */
+    public Page<Forecast> getHighestForecastPerRound(Pageable pageable) {
+        return forecastRepository.findHighestForecastDetailPerRound(pageable);
+    }
+
+    /**
+     * Get all forecast details of the next round of every league whose match is today or later,
+     * highest total points first. Each returned forecast contains exactly one forecast detail.
+     */
+    public Page<Forecast> getNextRoundForecasts(Pageable pageable) {
+        return forecastRepository.findNextRoundForecastDetails(LocalDate.now(), pageable);
+    }
 
     public List<Forecast> getForecasts(int leagueId, int round, int season) {
         ForecastRound forecastRound = new ForecastRound(round, leagueId, season);
