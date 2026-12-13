@@ -2,6 +2,21 @@ import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LeagueStore } from '../../service/league.store';
 import { AdminService } from '../../service/admin.service';
+import { NextForecastsStore } from '../../service/next-forecasts.store';
+
+/** Daily number of calls allowed by the RapidAPI subscription (nbts.rapidApi.daily-limit in the API). */
+export const DAILY_API_CALL_LIMIT = 100;
+
+/**
+ * API calls a selected league costs per day: the current round, the fixtures and the standings.
+ * A match day can cost a few more, when results with overdue matches are fetched again.
+ */
+export const API_CALLS_PER_LEAGUE = 3;
+
+/** How many more leagues fit in the daily API budget next to the leagues already selected. */
+export function leaguesLeft(selectedLeagues: number, dailyLimit = DAILY_API_CALL_LIMIT, callsPerLeague = API_CALLS_PER_LEAGUE): number {
+    return Math.max(0, Math.floor((dailyLimit - selectedLeagues * callsPerLeague) / callsPerLeague));
+}
 
 @Component({
     standalone: true,
@@ -24,8 +39,12 @@ import { AdminService } from '../../service/admin.service';
                         <i class="fa-solid fa-baseball text-xl!"></i>
                     </div>
                 </div>
-                <!--                <span class="text-primary font-medium">24 new </span>-->
-                <!--                <span class="text-muted-color">since last visit</span>-->
+                @if (!leagueStore.loading() && !leagueStore.error()) {
+                    <span [title]="leaguesLeftExplanation" class="cursor-help">
+                        <span [ngClass]="getLeaguesLeftClass()" class="font-medium">{{ getLeaguesLeft() }} </span>
+                        <span class="text-muted-color">nog te selecteren</span>
+                    </span>
+                }
             </div>
         </div>
         <div class="col-span-12 lg:col-span-6 xl:col-span-3">
@@ -48,15 +67,21 @@ import { AdminService } from '../../service/admin.service';
             <div class="card mb-0">
                 <div class="flex justify-between mb-4">
                     <div>
-                        <span class="block text-muted-color font-medium mb-4">Customers</span>
-                        <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">28441</div>
+                        <span class="block text-muted-color font-medium mb-4">Aantal voorspellingen</span>
+                        @if (nextForecastsStore.error(); as err) {
+                            <div class="text-surface-900 dark:text-surface-0 font-medium text-sm text-red-600">{{ err }}</div>
+                        } @else if (nextForecastsStore.total() === null) {
+                            <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">Loading…</div>
+                        } @else {
+                            <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ nextForecastsStore.total() }}</div>
+                        }
                     </div>
                     <div class="flex items-center justify-center bg-cyan-100 dark:bg-cyan-400/10 rounded-border" style="width: 2.5rem; height: 2.5rem">
-                        <i class="pi pi-users text-cyan-500 text-xl!">{{ getApiCallsLeft() }}</i>
+                        <i class="pi pi-chart-bar text-cyan-500 text-xl!"></i>
                     </div>
                 </div>
-                <span class="text-primary font-medium">{{ getApiCallsLeft() }} </span>
-                <span class="text-muted-color">newly registered</span>
+                <span class="text-primary font-medium">{{ nextForecastsStore.minPoints() }}+ </span>
+                <span class="text-muted-color">punten, komende wedstrijden</span>
             </div>
         </div>
         <div class="col-span-12 lg:col-span-6 xl:col-span-3">
@@ -78,7 +103,12 @@ import { AdminService } from '../../service/admin.service';
 export class StatsWidget implements OnInit {
     public leagueStore: LeagueStore = inject(LeagueStore);
     public adminService: AdminService = inject(AdminService);
-    private max = 100;
+    /** filled by the forecasts widget with the number of forecasts that reach its minimum points */
+    public nextForecastsStore: NextForecastsStore = inject(NextForecastsStore);
+    private max = DAILY_API_CALL_LIMIT;
+    readonly leaguesLeftExplanation =
+        `Een competitie kost ongeveer ${API_CALLS_PER_LEAGUE} API-calls per dag (ronde, uitslagen en klassement), ` +
+        `met een maximum van ${DAILY_API_CALL_LIMIT} calls per dag.`;
     apiCounter = this.adminService.apiCounter;
     apiCounterError = this.adminService.apiCounterError;
 
@@ -92,6 +122,22 @@ export class StatsWidget implements OnInit {
         }
         const counter = this.apiCounter();
         return this.max - counter;
+    }
+
+    getLeaguesLeft(): number {
+        return leaguesLeft((this.leagueStore.selectedLeagues() || []).length);
+    }
+
+    /** Red when no league fits anymore, orange when only a few still fit. */
+    getLeaguesLeftClass(): string {
+        const left = this.getLeaguesLeft();
+        if (left === 0) {
+            return 'text-red-500';
+        }
+        if (left <= 3) {
+            return 'text-orange-500';
+        }
+        return 'text-green-500';
     }
 
     getApiCallsLeftClass(): string {

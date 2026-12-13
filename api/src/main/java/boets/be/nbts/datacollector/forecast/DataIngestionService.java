@@ -79,7 +79,7 @@ public class DataIngestionService {
                 .toList();
 
         //4. Publish event across Spring Modulith boundary
-        log.info("[FORECASTS] Publishing ForecastCollectedEvent with {} raw data entries", rawDataList.size());
+        log.info("[FORECASTS] ************** Publishing ForecastCollectedEvent with {} raw data entries ***********************", rawDataList.size());
         rawDataList.forEach(rawData ->
                 eventPublisher.publishEvent(new ForecastCollectedEvent(List.of(rawData)))
         );
