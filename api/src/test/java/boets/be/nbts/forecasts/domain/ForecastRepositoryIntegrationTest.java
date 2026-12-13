@@ -15,10 +15,6 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -70,9 +66,7 @@ class ForecastRepositoryIntegrationTest {
                         DataMongoRepositoriesAutoConfiguration.class))
                 .withUserConfiguration(RepositoryConfiguration.class)
                 .withPropertyValues(
-                        "spring.mongodb.host=" + mongo.getHost(),
-                        "spring.mongodb.port=" + mongo.getMappedPort(27017),
-                        "spring.mongodb.database=nbts-top")
+                        "spring.mongodb.uri=" + SharedMongoContainer.uriForDatabase("nbts_forecasts_top"))
                 .run(context -> {
                     ForecastRepository repository = context.getBean(ForecastRepository.class);
                     repository.deleteAll();
@@ -104,9 +98,7 @@ class ForecastRepositoryIntegrationTest {
                         DataMongoRepositoriesAutoConfiguration.class))
                 .withUserConfiguration(RepositoryConfiguration.class)
                 .withPropertyValues(
-                        "spring.mongodb.host=" + mongo.getHost(),
-                        "spring.mongodb.port=" + mongo.getMappedPort(27017),
-                        "spring.mongodb.database=nbts-top-per-round")
+                        "spring.mongodb.uri=" + SharedMongoContainer.uriForDatabase("nbts_forecasts_top_per_round"))
                 .run(context -> {
                     ForecastRepository repository = context.getBean(ForecastRepository.class);
                     repository.deleteAll();
@@ -144,9 +136,7 @@ class ForecastRepositoryIntegrationTest {
                         DataMongoRepositoriesAutoConfiguration.class))
                 .withUserConfiguration(RepositoryConfiguration.class)
                 .withPropertyValues(
-                        "spring.mongodb.host=" + mongo.getHost(),
-                        "spring.mongodb.port=" + mongo.getMappedPort(27017),
-                        "spring.mongodb.database=nbts-next-round")
+                        "spring.mongodb.uri=" + SharedMongoContainer.uriForDatabase("nbts_forecasts_next_round"))
                 .run(context -> {
                     ForecastRepository repository = context.getBean(ForecastRepository.class);
                     repository.deleteAll();
