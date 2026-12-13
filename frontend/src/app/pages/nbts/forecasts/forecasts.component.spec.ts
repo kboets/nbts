@@ -44,6 +44,10 @@ describe('ForecastsComponent calculation dialog', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
+        // leagues start collapsed: open them to see the forecasts
+        fixture.componentInstance.toggleAllForecasts();
+        fixture.detectChanges();
+        await fixture.whenStable();
 
         const buttons = fixture.nativeElement.querySelectorAll('button[aria-label^="Toon scoreberekening"]') as NodeListOf<HTMLButtonElement>;
         expect(buttons.length).toBe(2);
@@ -87,7 +91,16 @@ describe('ForecastsComponent without forecasts', () => {
         logo: '', start: new Date(), end: new Date(), current: true
     });
 
+    /** Renders the page with all leagues expanded, so their messages are shown. */
     async function render(leagues: object[], forecastService: object) {
+        const fixture = await renderCollapsed(leagues, forecastService);
+        fixture.componentInstance.toggleAllForecasts();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        return fixture;
+    }
+
+    async function renderCollapsed(leagues: object[], forecastService: object) {
         await TestBed.configureTestingModule({
             imports: [ForecastsComponent],
             providers: [
@@ -106,6 +119,33 @@ describe('ForecastsComponent without forecasts', () => {
         fixture.detectChanges();
         return fixture;
     }
+
+    it('opens with only the leagues, and expands and collapses them with the button', async () => {
+        const forecast = {leagueName: 'League', countryCode: 'BE', round: 2, forecastDetails: [
+            {team: 'Team A', opponent: 'Team B', nextMatchHomeTeam: 'Team A', nextMatchDate: '2026-01-01', totalPoints: 42}
+        ]};
+        const fixture = await renderCollapsed([league(1, 'League')], {
+            getCurrentRound: () => of(2), getForecasts: () => of([forecast])
+        });
+        const button = () => fixture.nativeElement.querySelector('p-button button') as HTMLButtonElement;
+
+        expect(fixture.nativeElement.textContent).toContain('League');
+        expect(fixture.nativeElement.textContent).not.toContain('Team A');
+        expect(button().textContent).toContain('Alles uitklappen');
+
+        button().click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(fixture.nativeElement.textContent).toContain('Team A');
+        expect(button().textContent).toContain('Alles inklappen');
+
+        button().click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(fixture.nativeElement.textContent).not.toContain('Team A');
+        expect(button().textContent).toContain('Alles uitklappen');
+        fixture.destroy();
+    });
 
     it('keeps a league whose forecast is not calculated yet and says so', async () => {
         const fixture = await render([league(1, 'League')], {

@@ -63,7 +63,8 @@ export class ForecastsComponent implements OnInit {
     private forecastDetailsByLeague = signal<Record<string, ForecastDetail[]>>({});
     private forecastLoading = signal<Set<string>>(new Set());
     private forecastErrors = signal<Record<string, string>>({});
-    private collapsedForecastKeys = signal<Set<string>>(new Set());
+    /** leagues whose forecasts are shown; empty at start, so the page opens with only the leagues */
+    private expandedForecastKeys = signal<Set<string>>(new Set());
     private requestedLeagueKeys = new Set<string>();
 
     // data for the tree map of the leagues in the country tab
@@ -72,7 +73,7 @@ export class ForecastsComponent implements OnInit {
         const roundsByLeague = this.forecastRoundByLeague();
         const loading = this.forecastLoading();
         const errors = this.forecastErrors();
-        const collapsedKeys = this.collapsedForecastKeys();
+        const expandedKeys = this.expandedForecastKeys();
 
         return (this.selectedLeagues() ?? []).map(league => {
             const key = this.getLeagueKey(league);
@@ -127,7 +128,7 @@ export class ForecastsComponent implements OnInit {
                 },
                 children,
                 leaf: false,
-                expanded: !collapsedKeys.has(key)
+                expanded: expandedKeys.has(key)
             };
         }).filter(node => !!node.children?.length);
     });
@@ -162,9 +163,9 @@ export class ForecastsComponent implements OnInit {
 
     toggleAllForecasts() {
         if (this.allForecastsExpanded()) {
-            this.collapsedForecastKeys.set(new Set(this.selectedLeagues().map(league => this.getLeagueKey(league))));
+            this.expandedForecastKeys.set(new Set());
         } else {
-            this.collapsedForecastKeys.set(new Set());
+            this.expandedForecastKeys.set(new Set(this.selectedLeagues().map(league => this.getLeagueKey(league))));
         }
     }
 
@@ -173,7 +174,7 @@ export class ForecastsComponent implements OnInit {
         if (!key) {
             return;
         }
-        this.collapsedForecastKeys.update(keys => {
+        this.expandedForecastKeys.update(keys => {
             const next = new Set(keys);
             if (next.has(key)) {
                 next.delete(key);
