@@ -1,5 +1,6 @@
 package boets.be.nbts.forecasts.domain.calculator;
 
+import boets.be.nbts.common.RapidApiGatekeeper;
 import boets.be.nbts.admin.AdminService;
 import boets.be.nbts.admin.domain.models.ApiCounter;
 import boets.be.nbts.datacollector.models.ForecastCollectedEvent;
@@ -38,7 +39,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 @RestClientTest(ResultClientService.class)
-@Import(HomeMatchFixtureTest.TestConfig.class)
+@Import({HomeMatchFixtureTest.TestConfig.class, RapidApiGatekeeper.class})
 class HomeMatchFixtureTest {
 
     @TestConfiguration

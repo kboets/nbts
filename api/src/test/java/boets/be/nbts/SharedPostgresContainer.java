@@ -15,13 +15,18 @@ public class SharedPostgresContainer extends PostgreSQLContainer {
     }
 
     public static SharedPostgresContainer getInstance() {
-        if (sharedPostgresContainer == null) {
+        SharedPostgresContainer container = sharedPostgresContainer;
+        if (container == null) {
             synchronized (SharedPostgresContainer.class) {
-                sharedPostgresContainer = new SharedPostgresContainer(IMAGE_NAME);
-                sharedPostgresContainer.start();
+                container = sharedPostgresContainer;
+                if (container == null) {
+                    container = new SharedPostgresContainer(IMAGE_NAME);
+                    container.start();
+                    sharedPostgresContainer = container;
+                }
             }
         }
-        return sharedPostgresContainer;
+        return container;
     }
 
 

@@ -2,6 +2,7 @@ package boets.be.nbts.leagues.web;
 
 import boets.be.nbts.admin.AdminService;
 import boets.be.nbts.admin.domain.models.ApiCounter;
+import boets.be.nbts.common.RapidApiGatekeeper;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,7 +29,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 @RestClientTest(LeagueClientService.class)
-@Import(LeagueClientServiceTest.TestConfig.class)
+@Import({LeagueClientServiceTest.TestConfig.class, RapidApiGatekeeper.class})
 public class LeagueClientServiceTest {
 
     @Value("classpath:/boets/be/nbts/leagues/web/leagues4countryAndSeason.json")

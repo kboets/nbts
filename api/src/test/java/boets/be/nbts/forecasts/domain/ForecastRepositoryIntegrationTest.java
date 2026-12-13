@@ -1,6 +1,7 @@
 package boets.be.nbts.forecasts.domain;
 
 import boets.be.nbts.NbtsApplication;
+import boets.be.nbts.SharedMongoContainer;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastDetail;
 import boets.be.nbts.forecasts.domain.models.ForecastRound;
@@ -25,12 +26,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-@Testcontainers
 class ForecastRepositoryIntegrationTest {
-
-    @Container
-    static final GenericContainer<?> mongo = new GenericContainer<>(DockerImageName.parse("mongo:8.0"))
-            .withExposedPorts(27017);
 
     @Test
     void createsReadsUpdatesAndDeletesForecastsByLeagueRoundAndSeason() {
@@ -39,11 +35,10 @@ class ForecastRepositoryIntegrationTest {
                         DataMongoRepositoriesAutoConfiguration.class))
                 .withUserConfiguration(RepositoryConfiguration.class)
                 .withPropertyValues(
-                        "spring.mongodb.host=" + mongo.getHost(),
-                        "spring.mongodb.port=" + mongo.getMappedPort(27017),
-                        "spring.mongodb.database=nbts")
+                        "spring.mongodb.uri=" + SharedMongoContainer.uriForDatabase("nbts_forecasts"))
                 .run(context -> {
                     ForecastRepository repository = context.getBean(ForecastRepository.class);
+                    repository.deleteAll();
                     ForecastRound id = new ForecastRound(7, 42, 2025);
                     ForecastRound otherSeason = new ForecastRound(7, 42, 2026);
                     ForecastDetail detail = new ForecastDetail(LocalDate.of(2025, 5, 1),

@@ -18,15 +18,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.mongodb.MongoDBContainer;
-import org.testcontainers.utility.DockerImageName;
 
 import java.time.Duration;
 import java.util.List;
@@ -39,21 +34,11 @@ import static org.awaitility.Awaitility.await;
         extraIncludes = {"config", "forecast", "results"})
 @Import({
         CleanFlywayTestConfiguration.class,
-        TestcontainersConfiguration.class,
-        ForecastEventHandlerIT.MongoConfiguration.class
+        TestcontainersConfiguration.class
 })
 @Testcontainers
 @ActiveProfiles("test")
 class ForecastEventHandlerIT {
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class MongoConfiguration {
-        @Bean
-        @ServiceConnection
-        MongoDBContainer mongoDbContainer() {
-            return new MongoDBContainer(DockerImageName.parse("mongo:8.0"));
-        }
-    }
 
     @Autowired
     private ResultService resultService;
