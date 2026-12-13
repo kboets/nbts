@@ -12,6 +12,7 @@ import {HttpErrorService} from '@/app/pages/service/http-error.service';
 import {Forecast} from '@/app/pages/shared/models/forecast';
 import {ForecastDetail} from '@/app/pages/shared/models/forecastDetail';
 import {Page} from '@/app/pages/shared/models/page';
+import {NextForecastsStore} from '@/app/pages/service/next-forecasts.store';
 
 /** One row of the widget: a forecast detail together with the league and round it belongs to. */
 export interface NextForecastRow extends ForecastDetail {
@@ -30,7 +31,6 @@ export interface MinPointsOption {
 const MIN_POINTS_LOWEST = 100;
 const MIN_POINTS_HIGHEST = 200;
 const MIN_POINTS_STEP = 10;
-const MIN_POINTS_DEFAULT = 160;
 
 /** 100, 110, ... 190, 200+: every choice is a minimum, the highest one is labeled as open-ended. */
 export function minPointsOptions(lowest = MIN_POINTS_LOWEST, highest = MIN_POINTS_HIGHEST, step = MIN_POINTS_STEP): MinPointsOption[] {
@@ -138,8 +138,9 @@ export function minPointsOptions(lowest = MIN_POINTS_LOWEST, highest = MIN_POINT
 export class RecentSalesWidget implements OnInit {
     readonly pageSize = 5;
     readonly minPointsOptions = minPointsOptions();
-    /** only forecasts with at least this many total points are shown */
-    minPoints = signal(MIN_POINTS_DEFAULT);
+    private store = inject(NextForecastsStore);
+    /** only forecasts with at least this many total points are shown; shared with the stats widget */
+    minPoints = this.store.minPoints;
     /** index of the first row of the current page, so the paginator can be reset */
     first = signal(0);
 
@@ -163,7 +164,10 @@ export class RecentSalesWidget implements OnInit {
             .pipe(
                 // the lazy table emits its first load twice on init: ask the API only once for the same request
                 distinctUntilChanged((previous, current) => previous.page === current.page && previous.minPoints === current.minPoints),
-                tap(() => this.loading.set(true)),
+                tap(() => {
+                    this.loading.set(true);
+                    this.store.startLoading();
+                }),
                 // a newer request cancels a pending one, so fast paging or switching never shows an older result
                 switchMap(({ page, minPoints }) =>
                     this.forecastService.getNextRoundForecasts(page, this.pageSize, minPoints).pipe(
@@ -178,6 +182,11 @@ export class RecentSalesWidget implements OnInit {
                 this.error.set(error);
                 this.rows.set(result ? toRows(result) : []);
                 this.totalRecords.set(result?.page.totalElements ?? 0);
+                if (result) {
+                    this.store.setTotal(result.page.totalElements);
+                } else if (error) {
+                    this.store.setError(error);
+                }
             });
     }
 

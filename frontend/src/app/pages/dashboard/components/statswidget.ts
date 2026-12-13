@@ -2,6 +2,7 @@ import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LeagueStore } from '../../service/league.store';
 import { AdminService } from '../../service/admin.service';
+import { NextForecastsStore } from '../../service/next-forecasts.store';
 
 @Component({
     standalone: true,
@@ -48,15 +49,21 @@ import { AdminService } from '../../service/admin.service';
             <div class="card mb-0">
                 <div class="flex justify-between mb-4">
                     <div>
-                        <span class="block text-muted-color font-medium mb-4">Customers</span>
-                        <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">28441</div>
+                        <span class="block text-muted-color font-medium mb-4">Aantal voorspellingen</span>
+                        @if (nextForecastsStore.error(); as err) {
+                            <div class="text-surface-900 dark:text-surface-0 font-medium text-sm text-red-600">{{ err }}</div>
+                        } @else if (nextForecastsStore.total() === null) {
+                            <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">Loading…</div>
+                        } @else {
+                            <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ nextForecastsStore.total() }}</div>
+                        }
                     </div>
                     <div class="flex items-center justify-center bg-cyan-100 dark:bg-cyan-400/10 rounded-border" style="width: 2.5rem; height: 2.5rem">
-                        <i class="pi pi-users text-cyan-500 text-xl!">{{ getApiCallsLeft() }}</i>
+                        <i class="pi pi-chart-bar text-cyan-500 text-xl!"></i>
                     </div>
                 </div>
-                <span class="text-primary font-medium">{{ getApiCallsLeft() }} </span>
-                <span class="text-muted-color">newly registered</span>
+                <span class="text-primary font-medium">{{ nextForecastsStore.minPoints() }}+ </span>
+                <span class="text-muted-color">punten, komende wedstrijden</span>
             </div>
         </div>
         <div class="col-span-12 lg:col-span-6 xl:col-span-3">
@@ -78,6 +85,8 @@ import { AdminService } from '../../service/admin.service';
 export class StatsWidget implements OnInit {
     public leagueStore: LeagueStore = inject(LeagueStore);
     public adminService: AdminService = inject(AdminService);
+    /** filled by the forecasts widget with the number of forecasts that reach its minimum points */
+    public nextForecastsStore: NextForecastsStore = inject(NextForecastsStore);
     private max = 100;
     apiCounter = this.adminService.apiCounter;
     apiCounterError = this.adminService.apiCounterError;

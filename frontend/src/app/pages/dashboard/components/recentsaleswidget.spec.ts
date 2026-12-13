@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { minPointsOptions, RecentSalesWidget } from './recentsaleswidget';
 import { ForecastService } from '../../service/forecast.service';
+import { NextForecastsStore } from '../../service/next-forecasts.store';
 import { Page } from '../../shared/models/page';
 import { Forecast } from '../../shared/models/forecast';
 
@@ -53,6 +54,8 @@ describe('RecentSalesWidget next round forecasts', () => {
         expect(rows[0].cells[3].textContent?.trim()).toBe('137');
         expect(rows[1].cells[1].querySelector('strong')?.textContent).toBe('Ajax');
         expect(fixture.componentInstance.totalRecords()).toBe(12);
+        // the total is shared with the stats widget
+        expect(TestBed.inject(NextForecastsStore).total()).toBe(12);
     });
 
     it('asks the API for the page that the paginator selects', async () => {
@@ -71,6 +74,8 @@ describe('RecentSalesWidget next round forecasts', () => {
 
         expect(fixture.nativeElement.textContent).toContain('Server returned code: 500');
         expect(fixture.nativeElement.textContent).toContain('Geen voorspellingen van 160+ punten voor de komende wedstrijden.');
+        expect(TestBed.inject(NextForecastsStore).error()).toContain('Server returned code: 500');
+        expect(TestBed.inject(NextForecastsStore).total()).toBeNull();
     });
 
     it('opens the score calculation of a forecast from its question mark', async () => {

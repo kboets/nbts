@@ -17,6 +17,8 @@ import {League} from '../../shared/models/league';
 import {ForecastDetail} from '../../shared/models/forecastDetail';
 
 interface ForecastTreeRow {
+    /** a row that only holds a message (loading, no forecasts, error) over the full width */
+    isMessage?: boolean;
     league: League | null;
     name: string;
     round: number | null;
@@ -48,6 +50,7 @@ export class ForecastsComponent implements OnInit {
     // persisted current leagues
     public selectedLeagues = signal<League[]>([]);
     public selectedLeaguesError = signal<string | null>(null);
+    public leaguesLoaded = signal(false);
     public calculationVisible = false;
     public selectedCalculationHtml = '';
     public selectedCalculationTeam = '';
@@ -77,9 +80,12 @@ export class ForecastsComponent implements OnInit {
             let children: TreeNode<ForecastTreeRow>[] | undefined;
 
             if (loading.has(key)) {
-                children = [this.createMessageNode(key, 'Forecasts laden...')];
+                children = [this.createMessageNode(key, 'Voorspellingen laden...')];
             } else if (errors[key]) {
                 children = [this.createMessageNode(key, errors[key])];
+            } else if (details?.length === 0) {
+                // the forecast of this round has not been calculated yet: keep the league and say so
+                children = [this.createMessageNode(key, noForecastsMessage(roundsByLeague[key]))];
             } else if (details) {
                 children = details.map((detail, index) => ({
                     key: `${key}-${index}`,
@@ -120,7 +126,7 @@ export class ForecastsComponent implements OnInit {
                     calculationHtml: ''
                 },
                 children,
-                leaf: details !== undefined && details.length === 0,
+                leaf: false,
                 expanded: !collapsedKeys.has(key)
             };
         }).filter(node => !!node.children?.length);
@@ -140,8 +146,11 @@ export class ForecastsComponent implements OnInit {
 
     ngOnInit(): void {
         this.leaguesService.getCurrentLeagues().subscribe({
-            next: leagues => this.selectedLeagues.set(leagues),
-            error: error => this.selectedLeaguesError.set(`Could not load leagues: ${error.message ?? error}`)
+            next: leagues => {
+                this.selectedLeagues.set(leagues);
+                this.leaguesLoaded.set(true);
+            },
+            error: error => this.selectedLeaguesError.set(`Competities konden niet geladen worden (${describeError(error)})`)
         });
     }
 
@@ -202,12 +211,16 @@ export class ForecastsComponent implements OnInit {
                         this.finishForecastRequest(key);
                     },
                     error: error => {
-                        this.failForecastRequest(key, `Could not load forecasts: ${error.message ?? error}`);
+                        this.failForecastRequest(key, `Voorspellingen konden niet geladen worden (${describeError(error)})`);
                     }
                 });
             },
             error: error => {
-                this.failForecastRequest(key, `Could not load current round: ${error.message ?? error}`);
+                // no current round yet (e.g. a new league without results): there can be no forecast either
+                const message = error?.status === 404
+                    ? noForecastsMessage(undefined)
+                    : `Huidige ronde kon niet geladen worden (${describeError(error)})`;
+                this.failForecastRequest(key, message);
             }
         });
     }
@@ -234,6 +247,7 @@ export class ForecastsComponent implements OnInit {
         return {
             key: `${key}-message`,
             data: {
+                isMessage: true,
                 league: null,
                 name: message,
                 round: null,
@@ -251,4 +265,15 @@ export class ForecastsComponent implements OnInit {
             leaf: true
         };
     }
+}
+
+/** Message for a league without forecasts: they are calculated shortly before a round starts. */
+export function noForecastsMessage(round: number | undefined): string {
+    return round !== undefined
+        ? `Nog geen voorspellingen beschikbaar voor ronde ${round}.`
+        : 'Nog geen voorspellingen beschikbaar: de huidige ronde is nog niet gekend.';
+}
+
+function describeError(error: any): string {
+    return error?.status ? `fout ${error.status}` : (error?.message ?? String(error));
 }

@@ -1,6 +1,7 @@
 import {provideZonelessChangeDetection, signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
-import {of} from 'rxjs';
+import {of, throwError} from 'rxjs';
+import {HttpErrorResponse} from '@angular/common/http';
 import {ForecastsComponent} from './forecasts.component';
 import {ForecastService} from '../../service/forecast.service';
 import {LeagueService} from '../../service/league.service';
@@ -76,6 +77,84 @@ describe('ForecastsComponent calculation dialog', () => {
         expect(document.querySelector('.forecast-calculation')?.textContent).toContain('Calculation B');
         expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Scoreberekening Team B');
         expect(fixture.componentInstance.calculationVisible).toBeTrue();
+        fixture.destroy();
+    });
+});
+
+describe('ForecastsComponent without forecasts', () => {
+    const league = (leagueId: number, name: string) => ({
+        leagueId, season: '2026', name, countryCode: 'BE',
+        logo: '', start: new Date(), end: new Date(), current: true
+    });
+
+    async function render(leagues: object[], forecastService: object) {
+        await TestBed.configureTestingModule({
+            imports: [ForecastsComponent],
+            providers: [
+                provideZonelessChangeDetection(),
+                {provide: LeagueService, useValue: {getCurrentLeagues: () => of(leagues)}},
+                {provide: ForecastService, useValue: {
+                    forecasts: signal([]), forecastsError: signal(undefined),
+                    selectLeagueForForecast: () => {}, selectRoundForForecast: () => {},
+                    selectSeasonForForecast: () => {}, ...forecastService
+                }}
+            ]
+        }).compileComponents();
+        const fixture = TestBed.createComponent(ForecastsComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        return fixture;
+    }
+
+    it('keeps a league whose forecast is not calculated yet and says so', async () => {
+        const fixture = await render([league(1, 'League')], {
+            getCurrentRound: () => of(7), getForecasts: () => of([])
+        });
+
+        const text = fixture.nativeElement.textContent as string;
+        expect(text).toContain('League');
+        expect(text).toContain('Ronde 7');
+        expect(text).toContain('Nog geen voorspellingen beschikbaar voor ronde 7.');
+        expect(text).toContain('Alles inklappen');
+        fixture.destroy();
+    });
+
+    it('says the current round is not known yet when the API has no current round', async () => {
+        const fixture = await render([league(1, 'New League')], {
+            getCurrentRound: () => throwError(() => new HttpErrorResponse({status: 404, statusText: 'Not Found'})),
+            getForecasts: () => of([])
+        });
+
+        const text = fixture.nativeElement.textContent as string;
+        expect(text).toContain('New League');
+        expect(text).toContain('Nog geen voorspellingen beschikbaar: de huidige ronde is nog niet gekend.');
+        expect(text).not.toContain('Http failure');
+        fixture.destroy();
+    });
+
+    it('shows a readable error for other failures, next to leagues that do have forecasts', async () => {
+        const forecast = {leagueName: 'League', countryCode: 'BE', round: 2, forecastDetails: [
+            {team: 'Team A', opponent: 'Team B', nextMatchHomeTeam: 'Team A', nextMatchDate: '2026-01-01', totalPoints: 42}
+        ]};
+        const fixture = await render([league(1, 'League'), league(2, 'Broken League')], {
+            getCurrentRound: (leagueId: number) => of(2),
+            getForecasts: (leagueId: number) => leagueId === 1
+                ? of([forecast])
+                : throwError(() => new HttpErrorResponse({status: 500, statusText: 'Server Error'}))
+        });
+
+        const text = fixture.nativeElement.textContent as string;
+        expect(text).toContain('Team A');
+        expect(text).toContain('Broken League');
+        expect(text).toContain('Voorspellingen konden niet geladen worden (fout 500)');
+        fixture.destroy();
+    });
+
+    it('says there are no competitions selected', async () => {
+        const fixture = await render([], {getCurrentRound: () => of(1), getForecasts: () => of([])});
+
+        expect(fixture.nativeElement.textContent).toContain('Er zijn nog geen competities geselecteerd');
         fixture.destroy();
     });
 });
