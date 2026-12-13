@@ -13,7 +13,7 @@ describe('RecentSalesWidget next round forecasts', () => {
             {
                 leagueName: 'Jupiler Pro League', countryCode: 'BE', round: 12,
                 forecastDetails: [{ team: 'Gent', opponent: 'SK Beveren', nextMatchHomeTeam: 'SK Beveren',
-                    nextMatchDate: '2026-12-20', totalPoints: 137 }]
+                    nextMatchDate: '2026-12-20', totalPoints: 137, calculationHtml: '<p>Calculation Gent</p>' }]
             },
             {
                 leagueName: 'Eredivisie', countryCode: 'NL', round: 15,
@@ -71,6 +71,25 @@ describe('RecentSalesWidget next round forecasts', () => {
 
         expect(fixture.nativeElement.textContent).toContain('Server returned code: 500');
         expect(fixture.nativeElement.textContent).toContain('Geen voorspellingen van 160+ punten voor de komende wedstrijden.');
+    });
+
+    it('opens the score calculation of a forecast from its question mark', async () => {
+        const getNextRoundForecasts = jasmine.createSpy('getNextRoundForecasts').and.returnValue(of(page));
+        const fixture = await render({ getNextRoundForecasts });
+
+        // only the forecast that has a calculation gets a question mark
+        const buttons = fixture.nativeElement.querySelectorAll('button[aria-label^="Toon scoreberekening"]') as NodeListOf<HTMLButtonElement>;
+        expect(buttons.length).toBe(1);
+        expect(buttons[0].getAttribute('aria-label')).toBe('Toon scoreberekening voor Gent');
+        expect(document.body.textContent).not.toContain('Calculation Gent');
+
+        buttons[0].click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(fixture.componentInstance.calculationVisible()).toBeTrue();
+        expect(document.body.textContent).toContain('Scoreberekening Gent');
+        expect(document.body.textContent).toContain('Calculation Gent');
     });
 
     it('offers a minimum from 100 to 200+ in steps of 10, with 160 selected by default', async () => {

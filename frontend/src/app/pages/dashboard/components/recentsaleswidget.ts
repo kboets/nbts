@@ -4,6 +4,7 @@ import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {TableLazyLoadEvent, TableModule} from 'primeng/table';
 import {SelectModule} from 'primeng/select';
+import {DialogModule} from 'primeng/dialog';
 import {of, Subject} from 'rxjs';
 import {catchError, distinctUntilChanged, map, switchMap, tap} from 'rxjs/operators';
 import {ForecastService} from '@/app/pages/service/forecast.service';
@@ -47,7 +48,7 @@ export function minPointsOptions(lowest = MIN_POINTS_LOWEST, highest = MIN_POINT
 @Component({
     standalone: true,
     selector: 'app-recent-sales-widget',
-    imports: [CommonModule, FormsModule, TableModule, SelectModule],
+    imports: [CommonModule, FormsModule, TableModule, SelectModule, DialogModule],
     template: `<div class="card mb-8!">
         <div class="flex items-center justify-between gap-4 mb-4">
             <div class="font-semibold text-xl">Volgende voorspellingen</div>
@@ -97,7 +98,19 @@ export function minPointsOptions(lowest = MIN_POINTS_LOWEST, highest = MIN_POINT
                         }
                     </td>
                     <td style="min-width: 6rem;">{{ row.nextMatchDate | date: 'dd/MM/yyyy' }}</td>
-                    <td class="text-right font-semibold">{{ row.totalPoints }}</td>
+                    <td class="text-right font-semibold whitespace-nowrap">
+                        @if (row.calculationHtml) {
+                            <button
+                                type="button"
+                                class="p-link mr-2"
+                                [attr.aria-label]="'Toon scoreberekening voor ' + row.team"
+                                (click)="showCalculation(row.team, row.calculationHtml)"
+                            >
+                                <i class="pi pi-question-circle" aria-hidden="true"></i>
+                            </button>
+                        }
+                        {{ row.totalPoints }}
+                    </td>
                 </tr>
             </ng-template>
             <ng-template #emptymessage>
@@ -106,6 +119,20 @@ export function minPointsOptions(lowest = MIN_POINTS_LOWEST, highest = MIN_POINT
                 </tr>
             </ng-template>
         </p-table>
+        <p-dialog
+            [visible]="calculationVisible()"
+            (visibleChange)="calculationVisible.set($event)"
+            [header]="'Scoreberekening ' + selectedCalculationTeam()"
+            [modal]="true"
+            [dismissableMask]="true"
+            [draggable]="false"
+            [resizable]="false"
+            [style]="{ width: 'min(60rem, 94vw)', maxHeight: '90vh' }"
+            closeAriaLabel="Sluiten"
+            appendTo="body"
+        >
+            <div class="forecast-calculation" [innerHTML]="selectedCalculationHtml()"></div>
+        </p-dialog>
     </div>`
 })
 export class RecentSalesWidget implements OnInit {
@@ -120,6 +147,11 @@ export class RecentSalesWidget implements OnInit {
     totalRecords = signal(0);
     loading = signal(true);
     error = signal<string | undefined>(undefined);
+
+    // score calculation popup
+    calculationVisible = signal(false);
+    selectedCalculationTeam = signal('');
+    selectedCalculationHtml = signal('');
 
     private forecastService = inject(ForecastService);
     private errorService = inject(HttpErrorService);
@@ -155,6 +187,13 @@ export class RecentSalesWidget implements OnInit {
         const first = event.first ?? 0;
         this.first.set(first);
         this.pageRequests.next({ page: Math.floor(first / rows), minPoints: this.minPoints() });
+    }
+
+    /** Opens the popup with how the points of this forecast were calculated. */
+    showCalculation(team: string, html: string) {
+        this.selectedCalculationTeam.set(team);
+        this.selectedCalculationHtml.set(html);
+        this.calculationVisible.set(true);
     }
 
     /** A new minimum gives a different list: start again on the first page. */
