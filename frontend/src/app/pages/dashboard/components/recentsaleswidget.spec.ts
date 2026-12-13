@@ -1,0 +1,75 @@
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
+import { RecentSalesWidget } from './recentsaleswidget';
+import { ForecastService } from '../../service/forecast.service';
+import { Page } from '../../shared/models/page';
+import { Forecast } from '../../shared/models/forecast';
+
+describe('RecentSalesWidget next round forecasts', () => {
+    const page: Page<Forecast> = {
+        content: [
+            {
+                leagueName: 'Jupiler Pro League', countryCode: 'BE', round: 12,
+                forecastDetails: [{ team: 'Gent', opponent: 'SK Beveren', nextMatchHomeTeam: 'SK Beveren',
+                    nextMatchDate: '2026-12-20', totalPoints: 137 }]
+            },
+            {
+                leagueName: 'Eredivisie', countryCode: 'NL', round: 15,
+                forecastDetails: [{ team: 'Ajax', opponent: 'PSV', nextMatchHomeTeam: 'Ajax',
+                    nextMatchDate: '2026-12-21', totalPoints: 90 }]
+            }
+        ],
+        page: { size: 5, number: 0, totalElements: 12, totalPages: 3 }
+    };
+
+    async function render(forecastService: Partial<ForecastService>) {
+        await TestBed.configureTestingModule({
+            imports: [RecentSalesWidget],
+            providers: [provideZonelessChangeDetection(), { provide: ForecastService, useValue: forecastService }]
+        }).compileComponents();
+        const fixture = TestBed.createComponent(RecentSalesWidget);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        return fixture;
+    }
+
+    it('loads the first page and shows every forecast with league, match, date and points', async () => {
+        const getNextRoundForecasts = jasmine.createSpy('getNextRoundForecasts').and.returnValue(of(page));
+        const fixture = await render({ getNextRoundForecasts });
+
+        expect(getNextRoundForecasts).toHaveBeenCalledOnceWith(0, 5);
+        expect(fixture.componentInstance.loading()).toBeFalse();
+        const rows = Array.from(fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>);
+        expect(rows.length).toBe(2);
+        expect(rows[0].cells[0].textContent).toContain('Jupiler Pro League');
+        expect(rows[0].cells[0].textContent).toContain('Ronde 12');
+        // away team: home team first, forecast team in bold
+        expect(rows[0].cells[1].textContent?.replace(/\s+/g, ' ').trim()).toBe('SK Beveren - Gent');
+        expect(rows[0].cells[1].querySelector('strong')?.textContent).toBe('Gent');
+        expect(rows[0].cells[2].textContent?.trim()).toBe('20/12/2026');
+        expect(rows[0].cells[3].textContent?.trim()).toBe('137');
+        expect(rows[1].cells[1].querySelector('strong')?.textContent).toBe('Ajax');
+        expect(fixture.componentInstance.totalRecords()).toBe(12);
+    });
+
+    it('asks the API for the page that the paginator selects', async () => {
+        const getNextRoundForecasts = jasmine.createSpy('getNextRoundForecasts').and.returnValue(of(page));
+        const fixture = await render({ getNextRoundForecasts });
+
+        fixture.componentInstance.loadPage({ first: 10, rows: 5 });
+
+        expect(getNextRoundForecasts).toHaveBeenCalledWith(2, 5);
+    });
+
+    it('shows the error and an empty table when the API fails', async () => {
+        const getNextRoundForecasts = jasmine.createSpy('getNextRoundForecasts')
+            .and.returnValue(throwError(() => new HttpErrorResponse({ status: 500, statusText: 'Server Error' })));
+        const fixture = await render({ getNextRoundForecasts });
+
+        expect(fixture.nativeElement.textContent).toContain('Server returned code: 500');
+        expect(fixture.nativeElement.textContent).toContain('Geen voorspellingen voor de komende wedstrijden.');
+    });
+});
