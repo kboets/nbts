@@ -1,7 +1,9 @@
 import {Component, DestroyRef, inject, OnInit, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {CommonModule} from '@angular/common';
+import {FormsModule} from '@angular/forms';
 import {TableLazyLoadEvent, TableModule} from 'primeng/table';
+import {SelectModule} from 'primeng/select';
 import {of, Subject} from 'rxjs';
 import {catchError, distinctUntilChanged, map, switchMap, tap} from 'rxjs/operators';
 import {ForecastService} from '@/app/pages/service/forecast.service';
@@ -17,13 +19,48 @@ export interface NextForecastRow extends ForecastDetail {
     round: number;
 }
 
-/** Shows the forecasts of 100+ points of the next round of every league, highest total points first, paged by the API. */
+/** A choice of the minimum points dropdown. */
+export interface MinPointsOption {
+    label: string;
+    value: number;
+}
+
+/** Lowest, highest and step of the minimum points dropdown. */
+const MIN_POINTS_LOWEST = 100;
+const MIN_POINTS_HIGHEST = 200;
+const MIN_POINTS_STEP = 10;
+const MIN_POINTS_DEFAULT = 160;
+
+/** 100, 110, ... 190, 200+: every choice is a minimum, the highest one is labeled as open-ended. */
+export function minPointsOptions(lowest = MIN_POINTS_LOWEST, highest = MIN_POINTS_HIGHEST, step = MIN_POINTS_STEP): MinPointsOption[] {
+    const options: MinPointsOption[] = [];
+    for (let value = lowest; value <= highest; value += step) {
+        options.push({ label: value === highest ? `${value}+` : `${value}`, value });
+    }
+    return options;
+}
+
+/**
+ * Shows the forecasts of the next round of every league with at least the chosen minimum points,
+ * highest total points first, paged by the API.
+ */
 @Component({
     standalone: true,
     selector: 'app-recent-sales-widget',
-    imports: [CommonModule, TableModule],
+    imports: [CommonModule, FormsModule, TableModule, SelectModule],
     template: `<div class="card mb-8!">
-        <div class="font-semibold text-xl mb-4">Volgende voorspellingen </div>
+        <div class="flex items-center justify-between gap-4 mb-4">
+            <div class="font-semibold text-xl">Volgende voorspellingen</div>
+            <p-select
+                [options]="minPointsOptions"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="minPoints()"
+                (ngModelChange)="changeMinPoints($event)"
+                size="small"
+                ariaLabel="Minimum aantal punten"
+            />
+        </div>
         @if (error()) {
             <p class="text-red-500 mb-4">{{ error() }}</p>
         }
@@ -33,6 +70,7 @@ export interface NextForecastRow extends ForecastDetail {
             (onLazyLoad)="loadPage($event)"
             [paginator]="true"
             [rows]="pageSize"
+            [first]="first()"
             [totalRecords]="totalRecords()"
             [loading]="loading()"
             responsiveLayout="scroll"
@@ -64,7 +102,7 @@ export interface NextForecastRow extends ForecastDetail {
             </ng-template>
             <ng-template #emptymessage>
                 <tr>
-                    <td colspan="4">Geen voorspellingen van {{ minPoints }}+ punten voor de komende wedstrijden.</td>
+                    <td colspan="4">Geen voorspellingen van {{ minPoints() }}+ punten voor de komende wedstrijden.</td>
                 </tr>
             </ng-template>
         </p-table>
@@ -72,8 +110,11 @@ export interface NextForecastRow extends ForecastDetail {
 })
 export class RecentSalesWidget implements OnInit {
     readonly pageSize = 5;
+    readonly minPointsOptions = minPointsOptions();
     /** only forecasts with at least this many total points are shown */
-    readonly minPoints = 100;
+    minPoints = signal(MIN_POINTS_DEFAULT);
+    /** index of the first row of the current page, so the paginator can be reset */
+    first = signal(0);
 
     rows = signal<NextForecastRow[]>([]);
     totalRecords = signal(0);
@@ -83,17 +124,17 @@ export class RecentSalesWidget implements OnInit {
     private forecastService = inject(ForecastService);
     private errorService = inject(HttpErrorService);
     private destroyRef = inject(DestroyRef);
-    private pageRequests = new Subject<number>();
+    private pageRequests = new Subject<PageRequest>();
 
     ngOnInit() {
         this.pageRequests
             .pipe(
-                // the lazy table emits its first load twice on init: ask the API only once for the same page
-                distinctUntilChanged(),
+                // the lazy table emits its first load twice on init: ask the API only once for the same request
+                distinctUntilChanged((previous, current) => previous.page === current.page && previous.minPoints === current.minPoints),
                 tap(() => this.loading.set(true)),
-                // a newer page request cancels a pending one, so fast paging never shows an older page
-                switchMap((page) =>
-                    this.forecastService.getNextRoundForecasts(page, this.pageSize, this.minPoints).pipe(
+                // a newer request cancels a pending one, so fast paging or switching never shows an older result
+                switchMap(({ page, minPoints }) =>
+                    this.forecastService.getNextRoundForecasts(page, this.pageSize, minPoints).pipe(
                         map((result) => ({ result, error: undefined as string | undefined })),
                         catchError((err) => of({ result: undefined, error: this.errorService.formatError(err) }))
                     )
@@ -111,8 +152,22 @@ export class RecentSalesWidget implements OnInit {
     /** Called by the table on first render and on every page change. */
     loadPage(event: TableLazyLoadEvent) {
         const rows = event.rows ?? this.pageSize;
-        this.pageRequests.next(Math.floor((event.first ?? 0) / rows));
+        const first = event.first ?? 0;
+        this.first.set(first);
+        this.pageRequests.next({ page: Math.floor(first / rows), minPoints: this.minPoints() });
     }
+
+    /** A new minimum gives a different list: start again on the first page. */
+    changeMinPoints(minPoints: number) {
+        this.minPoints.set(minPoints);
+        this.first.set(0);
+        this.pageRequests.next({ page: 0, minPoints });
+    }
+}
+
+interface PageRequest {
+    page: number;
+    minPoints: number;
 }
 
 /** Every forecast of the API holds exactly one detail: flatten it into a table row. */

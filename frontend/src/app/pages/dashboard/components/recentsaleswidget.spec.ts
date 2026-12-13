@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
-import { RecentSalesWidget } from './recentsaleswidget';
+import { minPointsOptions, RecentSalesWidget } from './recentsaleswidget';
 import { ForecastService } from '../../service/forecast.service';
 import { Page } from '../../shared/models/page';
 import { Forecast } from '../../shared/models/forecast';
@@ -40,7 +40,7 @@ describe('RecentSalesWidget next round forecasts', () => {
         const getNextRoundForecasts = jasmine.createSpy('getNextRoundForecasts').and.returnValue(of(page));
         const fixture = await render({ getNextRoundForecasts });
 
-        expect(getNextRoundForecasts).toHaveBeenCalledOnceWith(0, 5, 100);
+        expect(getNextRoundForecasts).toHaveBeenCalledOnceWith(0, 5, 160);
         expect(fixture.componentInstance.loading()).toBeFalse();
         const rows = Array.from(fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>);
         expect(rows.length).toBe(2);
@@ -61,7 +61,7 @@ describe('RecentSalesWidget next round forecasts', () => {
 
         fixture.componentInstance.loadPage({ first: 10, rows: 5 });
 
-        expect(getNextRoundForecasts).toHaveBeenCalledWith(2, 5, 100);
+        expect(getNextRoundForecasts).toHaveBeenCalledWith(2, 5, 160);
     });
 
     it('shows the error and an empty table when the API fails', async () => {
@@ -70,6 +70,30 @@ describe('RecentSalesWidget next round forecasts', () => {
         const fixture = await render({ getNextRoundForecasts });
 
         expect(fixture.nativeElement.textContent).toContain('Server returned code: 500');
-        expect(fixture.nativeElement.textContent).toContain('Geen voorspellingen van 100+ punten voor de komende wedstrijden.');
+        expect(fixture.nativeElement.textContent).toContain('Geen voorspellingen van 160+ punten voor de komende wedstrijden.');
+    });
+
+    it('offers a minimum from 100 to 200+ in steps of 10, with 160 selected by default', async () => {
+        const getNextRoundForecasts = jasmine.createSpy('getNextRoundForecasts').and.returnValue(of(page));
+        const fixture = await render({ getNextRoundForecasts });
+
+        expect(minPointsOptions().map((option) => option.label))
+            .toEqual(['100', '110', '120', '130', '140', '150', '160', '170', '180', '190', '200+']);
+        expect(minPointsOptions().at(-1)?.value).toBe(200);
+        expect(fixture.componentInstance.minPoints()).toBe(160);
+        expect(fixture.nativeElement.querySelector('p-select')?.textContent).toContain('160');
+    });
+
+    it('asks the first page again with the new minimum when another minimum is chosen', async () => {
+        const getNextRoundForecasts = jasmine.createSpy('getNextRoundForecasts').and.returnValue(of(page));
+        const fixture = await render({ getNextRoundForecasts });
+        fixture.componentInstance.loadPage({ first: 10, rows: 5 });
+
+        fixture.componentInstance.changeMinPoints(200);
+        fixture.detectChanges();
+
+        expect(getNextRoundForecasts).toHaveBeenCalledWith(0, 5, 200);
+        expect(fixture.componentInstance.first()).toBe(0);
+        expect(fixture.componentInstance.minPoints()).toBe(200);
     });
 });
