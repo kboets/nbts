@@ -4,6 +4,20 @@ import { LeagueStore } from '../../service/league.store';
 import { AdminService } from '../../service/admin.service';
 import { NextForecastsStore } from '../../service/next-forecasts.store';
 
+/** Daily number of calls allowed by the RapidAPI subscription (nbts.rapidApi.daily-limit in the API). */
+export const DAILY_API_CALL_LIMIT = 100;
+
+/**
+ * API calls a selected league costs per day: the current round, the fixtures and the standings.
+ * A match day can cost a few more, when results with overdue matches are fetched again.
+ */
+export const API_CALLS_PER_LEAGUE = 3;
+
+/** How many more leagues fit in the daily API budget next to the leagues already selected. */
+export function leaguesLeft(selectedLeagues: number, dailyLimit = DAILY_API_CALL_LIMIT, callsPerLeague = API_CALLS_PER_LEAGUE): number {
+    return Math.max(0, Math.floor((dailyLimit - selectedLeagues * callsPerLeague) / callsPerLeague));
+}
+
 @Component({
     standalone: true,
     selector: 'app-stats-widget',
@@ -25,8 +39,12 @@ import { NextForecastsStore } from '../../service/next-forecasts.store';
                         <i class="fa-solid fa-baseball text-xl!"></i>
                     </div>
                 </div>
-                <!--                <span class="text-primary font-medium">24 new </span>-->
-                <!--                <span class="text-muted-color">since last visit</span>-->
+                @if (!leagueStore.loading() && !leagueStore.error()) {
+                    <span [title]="leaguesLeftExplanation" class="cursor-help">
+                        <span [ngClass]="getLeaguesLeftClass()" class="font-medium">{{ getLeaguesLeft() }} </span>
+                        <span class="text-muted-color">nog te selecteren</span>
+                    </span>
+                }
             </div>
         </div>
         <div class="col-span-12 lg:col-span-6 xl:col-span-3">
@@ -87,7 +105,10 @@ export class StatsWidget implements OnInit {
     public adminService: AdminService = inject(AdminService);
     /** filled by the forecasts widget with the number of forecasts that reach its minimum points */
     public nextForecastsStore: NextForecastsStore = inject(NextForecastsStore);
-    private max = 100;
+    private max = DAILY_API_CALL_LIMIT;
+    readonly leaguesLeftExplanation =
+        `Een competitie kost ongeveer ${API_CALLS_PER_LEAGUE} API-calls per dag (ronde, uitslagen en klassement), ` +
+        `met een maximum van ${DAILY_API_CALL_LIMIT} calls per dag.`;
     apiCounter = this.adminService.apiCounter;
     apiCounterError = this.adminService.apiCounterError;
 
@@ -101,6 +122,22 @@ export class StatsWidget implements OnInit {
         }
         const counter = this.apiCounter();
         return this.max - counter;
+    }
+
+    getLeaguesLeft(): number {
+        return leaguesLeft((this.leagueStore.selectedLeagues() || []).length);
+    }
+
+    /** Red when no league fits anymore, orange when only a few still fit. */
+    getLeaguesLeftClass(): string {
+        const left = this.getLeaguesLeft();
+        if (left === 0) {
+            return 'text-red-500';
+        }
+        if (left <= 3) {
+            return 'text-orange-500';
+        }
+        return 'text-green-500';
     }
 
     getApiCallsLeftClass(): string {
