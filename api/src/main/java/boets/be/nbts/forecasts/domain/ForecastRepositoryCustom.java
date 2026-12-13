@@ -22,8 +22,9 @@ public interface ForecastRepositoryCustom {
 
     /**
      * Find all forecast details of the next round of every league (its latest stored round: highest season, then
-     * highest round) with a next match on or after {@code fromDate}, ordered by total points descending.
+     * highest round) with a next match on or after {@code fromDate} and, when {@code minPoints} is given, at least
+     * that many total points, ordered by total points descending.
      * Each returned {@link Forecast} contains exactly one forecast detail.
      */
-    Page<Forecast> findNextRoundForecastDetails(LocalDate fromDate, Pageable pageable);
+    Page<Forecast> findNextRoundForecastDetails(LocalDate fromDate, Integer minPoints, Pageable pageable);
 }

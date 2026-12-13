@@ -55,12 +55,15 @@ public class ForecastController {
     /**
      * All forecasts of the next round of every league, ordered by total points descending (highest first).
      * Each returned forecast contains exactly one forecast detail.
+     * The optional {@code minPoints} keeps only forecasts with at least that many total points.
      */
     @GetMapping("/forecasts/next")
     public ResponseEntity<PagedModel<Forecast>> getNextRoundForecasts(@RequestParam(defaultValue = "0") int page,
-                                                                      @RequestParam(defaultValue = "20") int size) {
-        log.debug("Getting next round forecasts, page: {}, size: {}", page, size);
-        return ResponseEntity.ok(new PagedModel<>(forecastService.getNextRoundForecasts(pageRequest(page, size))));
+                                                                      @RequestParam(defaultValue = "20") int size,
+                                                                      @RequestParam(required = false) Integer minPoints) {
+        log.debug("Getting next round forecasts, page: {}, size: {}, minPoints: {}", page, size, minPoints);
+        return ResponseEntity.ok(new PagedModel<>(
+                forecastService.getNextRoundForecasts(minPoints, pageRequest(page, size))));
     }
 
     private static PageRequest pageRequest(int page, int size) {

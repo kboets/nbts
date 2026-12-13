@@ -76,7 +76,7 @@ class ForecastControllerTest {
         ForecastDetail detail = new ForecastDetail(LocalDate.of(2026, 8, 16), "Team A", "Team A",
                 "Team B", 30, 10, 90, 20, 70, "<p></p>");
         Forecast forecast = new Forecast("Allsvenskan", "SE", 18, List.of(detail));
-        when(forecastService.getNextRoundForecasts(PageRequest.of(2, 10)))
+        when(forecastService.getNextRoundForecasts(null, PageRequest.of(2, 10)))
                 .thenReturn(new PageImpl<>(List.of(forecast), PageRequest.of(2, 10), 21));
 
         restTestClient.get().uri("/api/forecasts/next?page=2&size=10")
@@ -88,6 +88,18 @@ class ForecastControllerTest {
                 .jsonPath("$.page.number").isEqualTo(2)
                 .jsonPath("$.page.totalElements").isEqualTo(21)
                 .jsonPath("$.page.totalPages").isEqualTo(3);
+    }
+
+    @Test
+    void passesMinimumPointsForNextRoundForecasts() {
+        when(forecastService.getNextRoundForecasts(100, PageRequest.of(0, 5)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 5), 0));
+
+        restTestClient.get().uri("/api/forecasts/next?page=0&size=5&minPoints=100")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.page.totalElements").isEqualTo(0);
     }
 
     @Test

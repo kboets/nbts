@@ -1,14 +1,14 @@
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
-import { TableLazyLoadEvent, TableModule } from 'primeng/table';
-import { Subject, of } from 'rxjs';
-import { catchError, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
-import { ForecastService } from '@/app/pages/service/forecast.service';
-import { HttpErrorService } from '@/app/pages/service/http-error.service';
-import { Forecast } from '@/app/pages/shared/models/forecast';
-import { ForecastDetail } from '@/app/pages/shared/models/forecastDetail';
-import { Page } from '@/app/pages/shared/models/page';
+import {Component, DestroyRef, inject, OnInit, signal} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {CommonModule} from '@angular/common';
+import {TableLazyLoadEvent, TableModule} from 'primeng/table';
+import {of, Subject} from 'rxjs';
+import {catchError, distinctUntilChanged, map, switchMap, tap} from 'rxjs/operators';
+import {ForecastService} from '@/app/pages/service/forecast.service';
+import {HttpErrorService} from '@/app/pages/service/http-error.service';
+import {Forecast} from '@/app/pages/shared/models/forecast';
+import {ForecastDetail} from '@/app/pages/shared/models/forecastDetail';
+import {Page} from '@/app/pages/shared/models/page';
 
 /** One row of the widget: a forecast detail together with the league and round it belongs to. */
 export interface NextForecastRow extends ForecastDetail {
@@ -17,13 +17,13 @@ export interface NextForecastRow extends ForecastDetail {
     round: number;
 }
 
-/** Shows all forecasts of the next round of every league, highest total points first, paged by the API. */
+/** Shows the forecasts of 100+ points of the next round of every league, highest total points first, paged by the API. */
 @Component({
     standalone: true,
     selector: 'app-recent-sales-widget',
     imports: [CommonModule, TableModule],
     template: `<div class="card mb-8!">
-        <div class="font-semibold text-xl mb-4">Volgende voorspellingen</div>
+        <div class="font-semibold text-xl mb-4">Volgende voorspellingen </div>
         @if (error()) {
             <p class="text-red-500 mb-4">{{ error() }}</p>
         }
@@ -64,7 +64,7 @@ export interface NextForecastRow extends ForecastDetail {
             </ng-template>
             <ng-template #emptymessage>
                 <tr>
-                    <td colspan="4">Geen voorspellingen voor de komende wedstrijden.</td>
+                    <td colspan="4">Geen voorspellingen van {{ minPoints }}+ punten voor de komende wedstrijden.</td>
                 </tr>
             </ng-template>
         </p-table>
@@ -72,6 +72,8 @@ export interface NextForecastRow extends ForecastDetail {
 })
 export class RecentSalesWidget implements OnInit {
     readonly pageSize = 5;
+    /** only forecasts with at least this many total points are shown */
+    readonly minPoints = 100;
 
     rows = signal<NextForecastRow[]>([]);
     totalRecords = signal(0);
@@ -91,7 +93,7 @@ export class RecentSalesWidget implements OnInit {
                 tap(() => this.loading.set(true)),
                 // a newer page request cancels a pending one, so fast paging never shows an older page
                 switchMap((page) =>
-                    this.forecastService.getNextRoundForecasts(page, this.pageSize).pipe(
+                    this.forecastService.getNextRoundForecasts(page, this.pageSize, this.minPoints).pipe(
                         map((result) => ({ result, error: undefined as string | undefined })),
                         catchError((err) => of({ result: undefined, error: this.errorService.formatError(err) }))
                     )

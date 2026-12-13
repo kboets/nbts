@@ -40,7 +40,7 @@ describe('RecentSalesWidget next round forecasts', () => {
         const getNextRoundForecasts = jasmine.createSpy('getNextRoundForecasts').and.returnValue(of(page));
         const fixture = await render({ getNextRoundForecasts });
 
-        expect(getNextRoundForecasts).toHaveBeenCalledOnceWith(0, 5);
+        expect(getNextRoundForecasts).toHaveBeenCalledOnceWith(0, 5, 100);
         expect(fixture.componentInstance.loading()).toBeFalse();
         const rows = Array.from(fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>);
         expect(rows.length).toBe(2);
@@ -61,7 +61,7 @@ describe('RecentSalesWidget next round forecasts', () => {
 
         fixture.componentInstance.loadPage({ first: 10, rows: 5 });
 
-        expect(getNextRoundForecasts).toHaveBeenCalledWith(2, 5);
+        expect(getNextRoundForecasts).toHaveBeenCalledWith(2, 5, 100);
     });
 
     it('shows the error and an empty table when the API fails', async () => {
@@ -70,6 +70,6 @@ describe('RecentSalesWidget next round forecasts', () => {
         const fixture = await render({ getNextRoundForecasts });
 
         expect(fixture.nativeElement.textContent).toContain('Server returned code: 500');
-        expect(fixture.nativeElement.textContent).toContain('Geen voorspellingen voor de komende wedstrijden.');
+        expect(fixture.nativeElement.textContent).toContain('Geen voorspellingen van 100+ punten voor de komende wedstrijden.');
     });
 });

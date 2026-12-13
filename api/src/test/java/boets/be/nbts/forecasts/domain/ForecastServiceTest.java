@@ -55,12 +55,12 @@ class ForecastServiceTest {
     }
 
     @Test
-    void getNextRoundForecasts_shouldOnlyAskForMatchesFromToday() {
+    void getNextRoundForecasts_shouldOnlyAskForMatchesFromTodayWithTheMinimumPoints() {
         PageRequest pageRequest = PageRequest.of(0, 20);
         Page<Forecast> page = Page.empty(pageRequest);
-        when(forecastRepository.findNextRoundForecastDetails(LocalDate.now(), pageRequest)).thenReturn(page);
+        when(forecastRepository.findNextRoundForecastDetails(LocalDate.now(), 100, pageRequest)).thenReturn(page);
 
-        assertThat(forecastService.getNextRoundForecasts(pageRequest)).isSameAs(page);
+        assertThat(forecastService.getNextRoundForecasts(100, pageRequest)).isSameAs(page);
     }
 
     @Test

@@ -72,7 +72,11 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
     }
 
     @Override
-    public Page<Forecast> findNextRoundForecastDetails(LocalDate fromDate, Pageable pageable) {
+    public Page<Forecast> findNextRoundForecastDetails(LocalDate fromDate, Integer minPoints, Pageable pageable) {
+        Criteria upcoming = Criteria.where(DETAIL + ".nextMatchDate").gte(fromDate);
+        if (minPoints != null) {
+            upcoming = upcoming.and(TOTAL_POINTS).gte(minPoints);
+        }
         // Keep only the latest stored round (highest season, then highest round) of every league:
         // that is the upcoming round, as forecasts are calculated before a round starts.
         // Matches before fromDate are dropped, so a league whose latest round is already played (e.g. between
@@ -82,7 +86,7 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
                 group("_id.leagueId").first("forecasts").as("forecasts"),
                 unwind("forecasts"),
                 unwind(DETAIL),
-                match(Criteria.where(DETAIL + ".nextMatchDate").gte(fromDate)));
+                match(upcoming));
 
         List<AggregationOperation> pageOps = new ArrayList<>(nextRounds);
         // secondary sort keeps the order stable between pages when details have equal points

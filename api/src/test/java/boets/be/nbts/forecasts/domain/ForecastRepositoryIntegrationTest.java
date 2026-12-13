@@ -161,7 +161,7 @@ class ForecastRepositoryIntegrationTest {
                     repository.save(new ForecastEntity(new ForecastRound(20, 3, 2026), List.of(
                             new Forecast("League C", "FR", 20, List.of(detail("STALE", 250, yesterday))))));
 
-                    Page<Forecast> first = repository.findNextRoundForecastDetails(today, PageRequest.of(0, 3));
+                    Page<Forecast> first = repository.findNextRoundForecastDetails(today, null, PageRequest.of(0, 3));
                     assertThat(first.getTotalElements()).isEqualTo(5);
                     assertThat(first.getTotalPages()).isEqualTo(2);
                     assertThat(first.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
@@ -170,9 +170,16 @@ class ForecastRepositoryIntegrationTest {
                             .containsExactly(tuple("League A", 11), tuple("League B", 5), tuple("League A", 11));
                     assertThat(first.getContent()).allSatisfy(f -> assertThat(f.forecastDetails()).hasSize(1));
 
-                    Page<Forecast> second = repository.findNextRoundForecastDetails(today, PageRequest.of(1, 3));
+                    Page<Forecast> second = repository.findNextRoundForecastDetails(today, null, PageRequest.of(1, 3));
                     assertThat(second.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
                             .containsExactly("A1", "B2");
+
+                    // minimum points is inclusive (B1 has exactly 90) and the total only counts the kept forecasts;
+                    // forecasts of played matches or stale rounds stay out, whatever their points
+                    Page<Forecast> minPoints = repository.findNextRoundForecastDetails(today, 90, PageRequest.of(0, 3));
+                    assertThat(minPoints.getTotalElements()).isEqualTo(2);
+                    assertThat(minPoints.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
+                            .containsExactly("A2", "B1");
                 });
     }
 

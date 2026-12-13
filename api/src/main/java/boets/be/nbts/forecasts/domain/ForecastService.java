@@ -46,9 +46,10 @@ public class ForecastService {
     /**
      * Get all forecast details of the next round of every league whose match is today or later,
      * highest total points first. Each returned forecast contains exactly one forecast detail.
+     * @param minPoints - only forecasts with at least this many total points, or null for all forecasts
      */
-    public Page<Forecast> getNextRoundForecasts(Pageable pageable) {
-        return forecastRepository.findNextRoundForecastDetails(LocalDate.now(), pageable);
+    public Page<Forecast> getNextRoundForecasts(Integer minPoints, Pageable pageable) {
+        return forecastRepository.findNextRoundForecastDetails(LocalDate.now(), minPoints, pageable);
     }
 
     public List<Forecast> getForecasts(int leagueId, int round, int season) {
