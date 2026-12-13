@@ -4,10 +4,13 @@ import boets.be.nbts.forecasts.domain.ForecastService;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -27,5 +30,43 @@ public class ForecastController {
         return ResponseEntity.ok(forecasts);
     }
 
+    /**
+     * All forecasts with more than 100 total points, ordered by total points descending (highest first).
+     * Each returned forecast contains exactly one forecast detail.
+     */
+    @GetMapping("/forecasts/top")
+    public ResponseEntity<PagedModel<Forecast>> getTopForecasts(@RequestParam(defaultValue = "0") int page,
+                                                                @RequestParam(defaultValue = "20") int size) {
+        log.debug("Getting top forecasts, page: {}, size: {}", page, size);
+        return ResponseEntity.ok(new PagedModel<>(forecastService.getTopForecasts(pageRequest(page, size))));
+    }
 
+    /**
+     * The forecast with the highest total points of every round, ordered by total points descending.
+     * Each returned forecast contains exactly one forecast detail.
+     */
+    @GetMapping("/forecasts/top-per-round")
+    public ResponseEntity<PagedModel<Forecast>> getHighestForecastPerRound(@RequestParam(defaultValue = "0") int page,
+                                                                           @RequestParam(defaultValue = "20") int size) {
+        log.debug("Getting highest forecast per round, page: {}, size: {}", page, size);
+        return ResponseEntity.ok(new PagedModel<>(forecastService.getHighestForecastPerRound(pageRequest(page, size))));
+    }
+
+    /**
+     * All forecasts of the next round of every league, ordered by total points descending (highest first).
+     * Each returned forecast contains exactly one forecast detail.
+     * The optional {@code minPoints} keeps only forecasts with at least that many total points.
+     */
+    @GetMapping("/forecasts/next")
+    public ResponseEntity<PagedModel<Forecast>> getNextRoundForecasts(@RequestParam(defaultValue = "0") int page,
+                                                                      @RequestParam(defaultValue = "20") int size,
+                                                                      @RequestParam(required = false) Integer minPoints) {
+        log.debug("Getting next round forecasts, page: {}, size: {}, minPoints: {}", page, size, minPoints);
+        return ResponseEntity.ok(new PagedModel<>(
+                forecastService.getNextRoundForecasts(minPoints, pageRequest(page, size))));
+    }
+
+    private static PageRequest pageRequest(int page, int size) {
+        return PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100));
+    }
 }

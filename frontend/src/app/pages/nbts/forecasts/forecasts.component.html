@@ -19,6 +19,13 @@
                 </tr>
             </ng-template>
             <ng-template #body let-rowNode let-rowData="rowData">
+                @if (rowData.isMessage) {
+                    <tr [ttRow]="rowNode">
+                        <td colspan="5" class="px-4 py-4 text-lg text-muted-color">
+                            <i class="pi pi-info-circle mr-2" aria-hidden="true"></i>{{ rowData.name }}
+                        </td>
+                    </tr>
+                } @else {
                 <tr [ttRow]="rowNode">
                     <td class="px-4 py-4 text-lg">
                         @if (rowData.league && rowNode.node?.children?.length) {
@@ -66,8 +73,11 @@
                         }
                     </td>
                 </tr>
+                }
             </ng-template>
         </p-treetable>
+    } @else if (leaguesLoaded() && selectedLeagues().length === 0) {
+        <p>Er zijn nog geen competities geselecteerd, dus ook nog geen voorspellingen.</p>
     }
     <p-dialog
         [(visible)]="calculationVisible"

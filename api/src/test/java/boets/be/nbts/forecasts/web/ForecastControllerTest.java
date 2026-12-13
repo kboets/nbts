@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
@@ -47,5 +49,75 @@ class ForecastControllerTest {
                 .jsonPath("$[0].forecastDetails[0].awayMatchHtml").doesNotExist()
                 .jsonPath("$[0].forecastDetails[0].nextMatchHtml").doesNotExist()
                 .jsonPath("$[0].forecastDetails[0].finalScoreHtml").doesNotExist();
+    }
+
+    @Test
+    void returnsTopForecastsPaginated() {
+        ForecastDetail detail = new ForecastDetail(LocalDate.of(2026, 8, 16), "Team A", "Team A",
+                "Team B", 30, 10, 140, 20, 120, "<p></p>");
+        Forecast forecast = new Forecast("Allsvenskan", "SE", 17, List.of(detail));
+        when(forecastService.getTopForecasts(PageRequest.of(1, 5)))
+                .thenReturn(new PageImpl<>(List.of(forecast), PageRequest.of(1, 5), 6));
+
+        restTestClient.get().uri("/api/forecasts/top?page=1&size=5")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content[0].leagueName").isEqualTo("Allsvenskan")
+                .jsonPath("$.content[0].forecastDetails[0].totalPoints").isEqualTo(120)
+                .jsonPath("$.page.number").isEqualTo(1)
+                .jsonPath("$.page.size").isEqualTo(5)
+                .jsonPath("$.page.totalElements").isEqualTo(6)
+                .jsonPath("$.page.totalPages").isEqualTo(2);
+    }
+
+    @Test
+    void returnsNextRoundForecastsPaginated() {
+        ForecastDetail detail = new ForecastDetail(LocalDate.of(2026, 8, 16), "Team A", "Team A",
+                "Team B", 30, 10, 90, 20, 70, "<p></p>");
+        Forecast forecast = new Forecast("Allsvenskan", "SE", 18, List.of(detail));
+        when(forecastService.getNextRoundForecasts(null, PageRequest.of(2, 10)))
+                .thenReturn(new PageImpl<>(List.of(forecast), PageRequest.of(2, 10), 21));
+
+        restTestClient.get().uri("/api/forecasts/next?page=2&size=10")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content[0].round").isEqualTo(18)
+                .jsonPath("$.content[0].forecastDetails[0].team").isEqualTo("Team A")
+                .jsonPath("$.page.number").isEqualTo(2)
+                .jsonPath("$.page.totalElements").isEqualTo(21)
+                .jsonPath("$.page.totalPages").isEqualTo(3);
+    }
+
+    @Test
+    void passesMinimumPointsForNextRoundForecasts() {
+        when(forecastService.getNextRoundForecasts(100, PageRequest.of(0, 5)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 5), 0));
+
+        restTestClient.get().uri("/api/forecasts/next?page=0&size=5&minPoints=100")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.page.totalElements").isEqualTo(0);
+    }
+
+    @Test
+    void returnsHighestForecastPerRoundPaginated() {
+        ForecastDetail detail = new ForecastDetail(LocalDate.of(2026, 8, 16), "Team A", "Team A",
+                "Team B", 30, 10, 90, 20, 70, "<p></p>");
+        Forecast forecast = new Forecast("Allsvenskan", "SE", 17, List.of(detail));
+        when(forecastService.getHighestForecastPerRound(PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(forecast), PageRequest.of(0, 20), 1));
+
+        restTestClient.get().uri("/api/forecasts/top-per-round")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.content[0].round").isEqualTo(17)
+                .jsonPath("$.content[0].forecastDetails[0].totalPoints").isEqualTo(70)
+                .jsonPath("$.page.number").isEqualTo(0)
+                .jsonPath("$.page.size").isEqualTo(20)
+                .jsonPath("$.page.totalElements").isEqualTo(1);
     }
 }
