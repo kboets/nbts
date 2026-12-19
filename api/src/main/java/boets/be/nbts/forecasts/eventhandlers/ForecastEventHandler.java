@@ -13,10 +13,10 @@ public class ForecastEventHandler {
     private final ForecastService forecastService;
 
     /**
-     * Forecasts the current round of every league whose data was collected.
+     * Forecasts the round to forecast of every league whose data was collected.
      */
     @ApplicationModuleListener
     public void onForecastDataCollected(ForecastCollectedEvent event) {
-        event.forecastRawData().forEach(forecastService::forecastCurrentRound);
+        event.forecastRawData().forEach(forecastService::forecastRound);
     }
 }

@@ -22,8 +22,8 @@ class ForecastEventHandlerTest {
         new ForecastEventHandler(service).onForecastDataCollected(new ForecastCollectedEvent(List.of(first, second)));
 
         InOrder inOrder = inOrder(service);
-        inOrder.verify(service).forecastCurrentRound(first);
-        inOrder.verify(service).forecastCurrentRound(second);
+        inOrder.verify(service).forecastRound(first);
+        inOrder.verify(service).forecastRound(second);
         verifyNoMoreInteractions(service);
     }
 }

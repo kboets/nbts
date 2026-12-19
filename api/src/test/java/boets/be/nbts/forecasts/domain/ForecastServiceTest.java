@@ -19,7 +19,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -73,38 +72,6 @@ class ForecastServiceTest {
         assertThat(forecastService.getNextRoundForecasts(100, pageRequest)).isSameAs(page);
     }
 
-    @Test
-    void hasEnoughResultsForForecasting_shouldReturnFalseWhenCurrentRoundIsBelowSeven() {
-        boolean hasEnoughResults = hasEnoughResultsForForecasting(List.of(
-                result(5, false),
-                result(6, true)
-        ));
-
-        assertThat(hasEnoughResults).isFalse();
-    }
-
-    @Test
-    void hasEnoughResultsForForecasting_shouldReturnTrueWhenCurrentRoundIsSeven() {
-        boolean hasEnoughResults = hasEnoughResultsForForecasting(List.of(
-                result(6, false),
-                result(7, true)
-        ));
-
-        assertThat(hasEnoughResults).isTrue();
-    }
-
-    private boolean hasEnoughResultsForForecasting(List<Result> results) {
-        return ReflectionTestUtils.invokeMethod(
-                forecastService,
-                "hasEnoughResultsForForecasting",
-                results
-        );
-    }
-
-    private Result result(int round, boolean isCurrent) {
-        return createResult(round, "Home " + round, "Away " + round, round, LocalDate.of(2026, 1, round), isCurrent);
-    }
-
     private Result createResult(int id, String homeTeam, String awayTeam, int round, LocalDate matchDate, boolean isCurrent) {
         return new Result(
                 id,
@@ -142,7 +109,7 @@ class ForecastServiceTest {
     }
 
     @Test
-    void currentRoundAlreadyStarted_shouldReturnFalseWhenNoMatchOfTheCurrentRoundHasStarted() {
+    void roundAlreadyStarted_shouldReturnFalseWhenNoMatchOfTheCurrentRoundHasStarted() {
         ForecastRawData rawData = rawData(8,
                 matchWithStatus(1, 7, "FT"),
                 matchWithStatus(2, 8, "NS"),
@@ -150,26 +117,36 @@ class ForecastServiceTest {
                 matchWithStatus(4, 8, "PST"),
                 matchWithStatus(5, 8, "CANC"));
 
-        assertThat(forecastService.currentRoundAlreadyStarted(rawData)).isFalse();
+        assertThat(forecastService.roundAlreadyStarted(rawData)).isFalse();
     }
 
     @Test
-    void currentRoundAlreadyStarted_shouldReturnTrueWhenAMatchOfTheCurrentRoundIsPlaying() {
+    void roundAlreadyStarted_shouldReturnTrueWhenAMatchOfTheCurrentRoundIsPlaying() {
         ForecastRawData rawData = rawData(8, matchWithStatus(1, 8, "NS"), matchWithStatus(2, 8, "1H"));
 
-        assertThat(forecastService.currentRoundAlreadyStarted(rawData)).isTrue();
+        assertThat(forecastService.roundAlreadyStarted(rawData)).isTrue();
     }
 
     @Test
-    void currentRoundAlreadyStarted_shouldReturnTrueWhenAMatchOfTheCurrentRoundIsFinished() {
+    void roundAlreadyStarted_shouldReturnTrueWhenAMatchOfTheCurrentRoundIsFinished() {
         ForecastRawData rawData = rawData(8, matchWithStatus(1, 8, "FT"), matchWithStatus(2, 8, "NS"));
 
-        assertThat(forecastService.currentRoundAlreadyStarted(rawData)).isTrue();
+        assertThat(forecastService.roundAlreadyStarted(rawData)).isTrue();
     }
 
     @Test
-    void canForecastResults_shouldReturnFalseWhenThereAreNoResults() {
-        assertThat(forecastService.canForecastResults(List.of())).isFalse();
+    void canForecastRound_shouldReturnFalseWhenThereAreNoResults() {
+        assertThat(forecastService.canForecastRound(rawData(8))).isFalse();
+    }
+
+    @Test
+    void canForecastRound_shouldReturnFalseBeforeRoundSeven() {
+        assertThat(forecastService.canForecastRound(rawData(6, matchWithStatus(1, 6, "NS")))).isFalse();
+    }
+
+    @Test
+    void canForecastRound_shouldReturnTrueFromRoundSeven() {
+        assertThat(forecastService.canForecastRound(rawData(7, matchWithStatus(1, 7, "NS")))).isTrue();
     }
 
     @Test
@@ -183,43 +160,43 @@ class ForecastServiceTest {
     }
 
     @Test
-    void forecastCurrentRound_shouldCalculateAndStoreTheForecastOfTheCurrentRound() {
+    void forecastRound_shouldCalculateAndStoreTheForecastOfTheCurrentRound() {
         ForecastRawData rawData = leagueInRoundSeven("NS");
         Forecast forecast = new Forecast("Allsvenskan", "SE", 7, List.of());
         when(forecastRepository.existsById(new ForecastRound(7, 1, 2026))).thenReturn(false);
         when(forecastCalculator.calculate(eq(rawData.league()), anyList())).thenReturn(forecast);
 
-        forecastService.forecastCurrentRound(rawData);
+        forecastService.forecastRound(rawData);
 
         verify(forecastRepository).save(new ForecastEntity(new ForecastRound(7, 1, 2026), List.of(forecast)));
     }
 
     @Test
-    void forecastCurrentRound_shouldSkipARoundThatIsAlreadyForecasted() {
+    void forecastRound_shouldSkipARoundThatIsAlreadyForecasted() {
         ForecastRawData rawData = leagueInRoundSeven("NS");
         when(forecastRepository.existsById(new ForecastRound(7, 1, 2026))).thenReturn(true);
 
-        forecastService.forecastCurrentRound(rawData);
+        forecastService.forecastRound(rawData);
 
         verify(forecastCalculator, never()).calculate(any(), any());
         verify(forecastRepository, never()).save(any());
     }
 
     @Test
-    void forecastCurrentRound_shouldSkipARoundThatHasAlreadyStarted() {
+    void forecastRound_shouldSkipARoundThatHasAlreadyStarted() {
         ForecastRawData rawData = leagueInRoundSeven("1H");
 
-        forecastService.forecastCurrentRound(rawData);
+        forecastService.forecastRound(rawData);
 
         verify(forecastCalculator, never()).calculate(any(), any());
         verify(forecastRepository, never()).save(any());
     }
 
     @Test
-    void forecastCurrentRound_shouldSkipALeagueWithoutEnoughResults() {
-        ForecastRawData rawData = rawData(7, matchWithStatus(1, 7, "NS"));
+    void forecastRound_shouldSkipARoundBeforeRoundSeven() {
+        ForecastRawData rawData = rawData(6, matchWithStatus(1, 6, "NS"));
 
-        forecastService.forecastCurrentRound(rawData);
+        forecastService.forecastRound(rawData);
 
         verify(forecastCalculator, never()).calculate(any(), any());
         verify(forecastRepository, never()).save(any());

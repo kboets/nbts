@@ -23,7 +23,10 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class DataIngestionServiceTest {
@@ -75,7 +78,7 @@ class DataIngestionServiceTest {
             workerNames.add(Thread.currentThread().getName());
             return List.of(currentRound);
         });
-        when(results.getStandingsForForecasting(1, 2026)).thenReturn(List.of());
+        when(results.getStandingsForForecasting(1, 2026, 12)).thenReturn(List.of());
         when(results.getCurrentRound(1, 2026)).thenReturn(Optional.of(currentRound));
 
         Thread submittingThread = Thread.currentThread();
@@ -103,7 +106,7 @@ class DataIngestionServiceTest {
         Result currentRound = mock(Result.class);
         when(currentRound.round()).thenReturn(12);
         when(results.getResultsForForecasting(2, 2026)).thenReturn(List.of(currentRound));
-        when(results.getStandingsForForecasting(2, 2026)).thenReturn(List.of());
+        when(results.getStandingsForForecasting(2, 2026, 12)).thenReturn(List.of());
         when(results.getCurrentRound(2, 2026)).thenReturn(Optional.of(currentRound));
 
         service.triggerDataIngestion();
@@ -134,7 +137,7 @@ class DataIngestionServiceTest {
             collectedInTransaction.set(inTransaction.get());
             return List.of(currentRound);
         });
-        when(results.getStandingsForForecasting(1, 2026)).thenReturn(List.of());
+        when(results.getStandingsForForecasting(1, 2026, 12)).thenReturn(List.of());
         when(results.getCurrentRound(1, 2026)).thenReturn(Optional.of(currentRound));
 
         service.triggerDataIngestion();
@@ -152,16 +155,47 @@ class DataIngestionServiceTest {
         when(currentRound.round()).thenReturn(12);
         for (int leagueId : new int[]{1, 2}) {
             when(results.getResultsForForecasting(leagueId, 2026)).thenReturn(List.of(currentRound));
-            when(results.getStandingsForForecasting(leagueId, 2026)).thenReturn(List.of());
+            when(results.getStandingsForForecasting(leagueId, 2026, 12)).thenReturn(List.of());
             when(results.getCurrentRound(leagueId, 2026)).thenReturn(Optional.of(currentRound));
         }
-        ForecastRawData forecastedData = new ForecastRawData(forecasted, List.of(currentRound), List.of(), 12);
-        when(forecastService.isForecastAlreadyCalculated(forecastedData)).thenReturn(true);
+        when(forecastService.isForecastAlreadyCalculated(forecasted, 12)).thenReturn(true);
 
         service.triggerDataIngestion();
 
         assertThat(events).containsExactly(new ForecastCollectedEvent(
                 List.of(new ForecastRawData(league, List.of(currentRound), List.of(), 12))));
+    }
+
+    @Test
+    void ingestionForecastsTheNextRoundWhenTheCurrentRoundHasBeenPlayed() {
+        ForecastLeague league = new ForecastLeague(1, "League", 2026, "BE");
+        Result played = new Result(1, "League", "A", "B", 1, 0, LocalDate.of(2026, 12, 13), "FT", true, false, 11, true);
+        Result upcoming = new Result(2, "League", "B", "A", null, null, LocalDate.of(2026, 12, 19), "NS", false, false, 12, false);
+        when(leagues.getSelectedLeaguesForForecasting()).thenReturn(List.of(league));
+        when(results.getResultsForForecasting(1, 2026)).thenReturn(List.of(played, upcoming));
+        when(results.getCurrentRound(1, 2026)).thenReturn(Optional.of(played));
+        when(results.getStandingsForForecasting(1, 2026, 12)).thenReturn(List.of());
+
+        service.triggerDataIngestion();
+
+        assertThat(events).containsExactly(new ForecastCollectedEvent(
+                List.of(new ForecastRawData(league, List.of(played, upcoming), List.of(), 12))));
+        verify(results, never()).getStandingsForForecasting(1, 2026, 11);
+    }
+
+    @Test
+    void ingestionFetchesNoStandingsWhileTheCurrentRoundIsBeingPlayed() {
+        ForecastLeague league = new ForecastLeague(1, "League", 2026, "BE");
+        Result played = new Result(1, "League", "A", "B", 1, 0, LocalDate.of(2026, 12, 19), "FT", true, false, 11, true);
+        Result notPlayed = new Result(2, "League", "C", "D", null, null, LocalDate.of(2026, 12, 20), "NS", false, false, 11, true);
+        when(leagues.getSelectedLeaguesForForecasting()).thenReturn(List.of(league));
+        when(results.getResultsForForecasting(1, 2026)).thenReturn(List.of(played, notPlayed));
+        when(results.getCurrentRound(1, 2026)).thenReturn(Optional.of(played));
+
+        service.triggerDataIngestion();
+
+        assertThat(events).isEmpty();
+        verify(results, never()).getStandingsForForecasting(anyInt(), anyInt(), anyInt());
     }
 
     /**
