@@ -6,6 +6,7 @@ import org.springframework.modulith.events.AbandonPolicy;
 import org.springframework.modulith.events.AbandonedEventPublications;
 import org.springframework.modulith.events.EventPublication;
 import org.springframework.modulith.events.FailedEventPublications;
+import org.springframework.scheduling.annotation.Scheduled;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -60,5 +61,15 @@ class ForecastEventPublicationCleanupTest {
         lenient().when(publication.getEvent()).thenReturn(event);
         lenient().when(publication.getPublicationDate()).thenReturn(publicationDate);
         return publication;
+    }
+
+    @Test
+    void runsFiveMinutesAfterStartupAndThenDailyByDefault() throws NoSuchMethodException {
+        Scheduled scheduled = ForecastEventPublicationCleanup.class
+                .getDeclaredMethod("cleanUpFailedForecastPublications").getAnnotation(Scheduled.class);
+
+        assertThat(scheduled.cron()).isEmpty();
+        assertThat(scheduled.initialDelayString()).isEqualTo("${nbts.forecasts.event-cleanup.initial-delay:5m}");
+        assertThat(scheduled.fixedDelayString()).isEqualTo("${nbts.forecasts.event-cleanup.interval:1d}");
     }
 }

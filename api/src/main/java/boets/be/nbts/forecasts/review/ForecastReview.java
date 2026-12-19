@@ -9,7 +9,7 @@ import java.time.LocalDate;
 /**
  * The review of the forecast of one team: the forecast compared with the actual result of the match.
  *
- * @param matchId        - the id of the match (the result id)
+ * @param matchId        - the id of the match (the result id), or null when the match was not found
  * @param home           - true if the team played at home
  * @param teamRank       - the rank of the team in the standings the forecast used, or null when unknown
  * @param opponentRank   - the rank of the opponent in the standings the forecast used, or null when unknown
@@ -19,7 +19,7 @@ import java.time.LocalDate;
  * @param success        - true if the team won, false on a draw or a loss, null when the match was not played
  */
 @Document(collection = "forecast_reviews")
-public record ForecastReview(@Id ForecastReviewId id, String leagueName, String countryCode, int matchId,
+public record ForecastReview(@Id ForecastReviewId id, String leagueName, String countryCode, Integer matchId,
                              LocalDate matchDate, String team, String opponent, boolean home,
                              Integer teamRank, Integer opponentRank, int forecastPoints,
                              Integer teamGoals, Integer opponentGoals, MatchOutcome outcome, Boolean success,

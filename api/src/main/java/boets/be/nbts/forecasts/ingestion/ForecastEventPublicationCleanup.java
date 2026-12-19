@@ -42,7 +42,12 @@ class ForecastEventPublicationCleanup {
         this.clock = clock;
     }
 
-    @Scheduled(cron = "0 0 4 * * *")
+    /**
+     * Runs shortly after the application has started, and then daily while it runs: the application does not run
+     * all the time (it runs locally, when needed), so a fixed time of day would mostly be missed.
+     */
+    @Scheduled(initialDelayString = "${nbts.forecasts.event-cleanup.initial-delay:5m}",
+            fixedDelayString = "${nbts.forecasts.event-cleanup.interval:1d}")
     void cleanUpFailedForecastPublications() {
         failedEventPublications.applyAbandonPolicy(publication -> isForecastData(publication)
                 ? AbandonPolicy.Decision.ABANDON

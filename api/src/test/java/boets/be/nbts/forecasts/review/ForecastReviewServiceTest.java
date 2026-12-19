@@ -13,6 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -34,7 +35,7 @@ class ForecastReviewServiceTest {
     private final ForecastReviewRepository reviewRepository = mock(ForecastReviewRepository.class);
     private final ResultForecastApi resultForecastApi = mock(ResultForecastApi.class);
     private final ForecastReviewService service = new ForecastReviewService(forecastRepository, reviewRepository,
-            resultForecastApi, Clock.fixed(NOW, ZoneOffset.UTC));
+            resultForecastApi, Clock.fixed(NOW, ZoneOffset.UTC), Duration.ofDays(30));
 
     @BeforeEach
     void setUp() {
@@ -211,6 +212,94 @@ class ForecastReviewServiceTest {
 
         verify(forecastRepository).findForecastDetailsWithMinPoints(REVIEW_MIN_POINTS);
         assertThat(REVIEW_MIN_POINTS).isEqualTo(160);
+    }
+
+    @Test
+    void reviewsAPlayedMatchHoweverLongAgoItWasPlayed() {
+        LocalDate longAgo = LocalDate.of(2026, 8, 15);
+        forecasts(detailOn(longAgo, 144, 3, "Gent", "Kortrijk", 301));
+        results(144, matchOn(longAgo, 301, 3, "Gent", "Kortrijk", 2, 0, "FT"));
+
+        List<ForecastReview> reviews = service.reviewForecasts();
+
+        assertThat(reviews).singleElement().satisfies(review -> {
+            assertThat(review.outcome()).isEqualTo(MatchOutcome.WIN);
+            assertThat(review.success()).isTrue();
+        });
+    }
+
+    @Test
+    void checksAMatchThatIsNotPlayedAgainWhileItsDateIsWithinTheMaximumAge() {
+        // today is 2026-12-19 and the maximum age is 30 days: 2026-11-19 is still within it
+        LocalDate oldest = LocalDate.of(2026, 11, 19);
+        forecasts(detailOn(oldest, 144, 11, "Gent", "Kortrijk", 1101));
+        results(144, matchOn(oldest, 1101, 11, "Gent", "Kortrijk", null, null, "PST"));
+
+        assertThat(service.reviewForecasts()).isEmpty();
+        verify(reviewRepository, never()).save(any());
+    }
+
+    @Test
+    void reviewsAMatchThatIsStillNotPlayedAfterTheMaximumAgeAsNotPlayed() {
+        LocalDate tooOld = LocalDate.of(2026, 11, 18);
+        forecasts(detailOn(tooOld, 144, 11, "Kortrijk", "Gent", 1102));
+        results(144, matchOn(tooOld, 1102, 11, "Kortrijk", "Gent", null, null, "PST"));
+
+        List<ForecastReview> reviews = service.reviewForecasts();
+
+        assertThat(reviews).singleElement().satisfies(review -> {
+            assertThat(review.outcome()).isEqualTo(MatchOutcome.NOT_PLAYED);
+            assertThat(review.success()).isNull();
+            assertThat(review.teamGoals()).isNull();
+            assertThat(review.opponentGoals()).isNull();
+            assertThat(review.matchId()).isEqualTo(1102);
+            assertThat(review.matchDate()).isEqualTo(tooOld);
+            assertThat(review.teamRank()).isEqualTo(15);
+            assertThat(review.opponentRank()).isEqualTo(2);
+        });
+        verify(reviewRepository).save(reviews.getFirst());
+    }
+
+    @Test
+    void usesTheNewDateOfAPostponedMatch() {
+        // forecast for 2026-11-01, but the match was moved to 2026-12-22: not played yet, so checked again later
+        forecasts(detailOn(LocalDate.of(2026, 11, 1), 144, 11, "Gent", "Kortrijk", 1103));
+        results(144, matchOn(LocalDate.of(2026, 12, 22), 1103, 11, "Gent", "Kortrijk", null, null, "NS"));
+
+        assertThat(service.reviewForecasts()).isEmpty();
+        verify(reviewRepository, never()).save(any());
+    }
+
+    @Test
+    void reviewsAForecastWhoseMatchIsNotFoundAsNotPlayedAfterTheMaximumAge() {
+        forecasts(detailOn(LocalDate.of(2026, 11, 19), 144, 11, "Gent", "Kortrijk", 1104),
+                detailOn(LocalDate.of(2026, 11, 18), 144, 10, "Brugge", "Antwerp", 1105));
+        results(144);
+
+        List<ForecastReview> reviews = service.reviewForecasts();
+
+        assertThat(reviews).singleElement().satisfies(review -> {
+            assertThat(review.team()).isEqualTo("Brugge");
+            assertThat(review.outcome()).isEqualTo(MatchOutcome.NOT_PLAYED);
+            assertThat(review.success()).isNull();
+            assertThat(review.matchId()).isEqualTo(1105);
+            assertThat(review.matchDate()).isEqualTo(LocalDate.of(2026, 11, 18));
+            assertThat(review.home()).isTrue();
+        });
+    }
+
+    private static Result matchOn(LocalDate date, int id, int round, String homeTeam, String awayTeam,
+                                  Integer homeGoals, Integer awayGoals, String status) {
+        boolean played = homeGoals != null && awayGoals != null;
+        return new Result(id, "League", homeTeam, awayTeam, homeGoals, awayGoals, date, status,
+                played && homeGoals > awayGoals, played && homeGoals < awayGoals, round, false);
+    }
+
+    private static RoundForecastDetail detailOn(LocalDate matchDate, int leagueId, int round, String team,
+                                                String opponent, int matchId) {
+        RoundForecastDetail detail = detail(leagueId, round, team, opponent, team, 180, matchId);
+        ForecastDetail dated = new ForecastDetail(matchDate, team, team, opponent, 0, 0, 180, 0, 180, "<p></p>", matchId);
+        return new RoundForecastDetail(detail.forecastRound(), detail.leagueName(), detail.countryCode(), dated);
     }
 
     private void forecasts(RoundForecastDetail... details) {
