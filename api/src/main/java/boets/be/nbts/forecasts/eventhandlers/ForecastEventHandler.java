@@ -1,7 +1,7 @@
 package boets.be.nbts.forecasts.eventhandlers;
 
-import boets.be.nbts.datacollector.models.ForecastCollectedEvent;
-import boets.be.nbts.datacollector.models.ForecastRawData;
+import boets.be.nbts.forecasts.ingestion.ForecastCollectedEvent;
+import boets.be.nbts.forecasts.ingestion.ForecastRawData;
 import boets.be.nbts.forecasts.domain.ForecastService;
 import boets.be.nbts.forecasts.domain.calculator.CalculationContext;
 import boets.be.nbts.forecasts.domain.calculator.PointsCalculationEngine;
@@ -39,6 +39,11 @@ public class ForecastEventHandler {
                 log.debug("[FORECASTS] Forecast already calculated for league {} and round {}, skipping forecasting", rawData.league().name(), rawData.currentRound());
                 continue;
             }
+            //B. check if the current round has already started, if so, skip the forecasting for this round and league
+            if (forecastService.currentRoundAlreadyStarted(rawData)) {
+                log.info("[FORECASTS] Current round {} of league {} has already started, skipping forecasting", rawData.currentRound(), rawData.league().name());
+                continue;
+            }
             //C. check if there are enough results to forecast, if not, skip the forecasting for this round and league
             if (!forecastService.canForecastResults(results)) {
                 log.info("[FORECASTS] Not enough results to forecast for league {} and round {}, skipping forecasting", rawData.league().name(), rawData.currentRound());
@@ -51,6 +56,10 @@ public class ForecastEventHandler {
         for (var rawData : updatedForecastList) {
             //A. Prepare the data for forecasting
            List<CalculationContext> calculationContexts = forecastService.prepareDataForForecasting(rawData);
+           if (calculationContexts.isEmpty()) {
+               log.info("[FORECASTS] No team of league {} has enough results and a match in round {}, skipping forecasting", rawData.league().name(), rawData.currentRound());
+               continue;
+           }
            List<Forecast> forecasts = new ArrayList<>();
            List<ForecastDetail> forecastDetails = new ArrayList<>();
            Forecast forecast = new Forecast(rawData.league().name(),

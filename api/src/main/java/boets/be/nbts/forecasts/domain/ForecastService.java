@@ -1,6 +1,6 @@
 package boets.be.nbts.forecasts.domain;
 
-import boets.be.nbts.datacollector.models.ForecastRawData;
+import boets.be.nbts.forecasts.ingestion.ForecastRawData;
 import boets.be.nbts.forecasts.domain.calculator.CalculationContext;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastRound;
@@ -24,6 +24,8 @@ public class ForecastService {
 
     private final ConcurrentHashMap<ForecastRound, List<Forecast>> forecastCache = new ConcurrentHashMap<>();
     public static final int TOP_FORECAST_MIN_POINTS = 100;
+    /** Match statuses (API-Football) of a match that is not being played and has not been played. */
+    private static final Set<String> NOT_STARTED_STATUSES = Set.of("TBD", "NS", "PST", "CANC");
 
     private final ForecastRepository forecastRepository;
 
@@ -75,25 +77,21 @@ public class ForecastService {
      * @return true if the forecast has already been calculated, false otherwise
      */
     public boolean isForecastAlreadyCalculated(ForecastRawData rawData) {
-        //Map<ForecastRound, List<Forecast>> forecastsCache = getForecastCache();
-        //Set<ForecastRound> forecastRounds = forecastsCache.keySet();
-        List<ForecastEntity> allEntities = forecastRepository.findAll();
-        Set<ForecastRound> forecastRounds = allEntities.stream().map(ForecastEntity::id).collect(Collectors.toSet());
-        Optional<ForecastRound> optionalForecastRound = forecastRounds.stream()
-                .filter(forecastRound -> forecastRound.leagueId() == rawData.league().leagueId())
-                .filter(forecastRound -> forecastRound.round()  == rawData.currentRound())
-                .filter(forecastRound -> forecastRound.season() == rawData.league().season())
-                .findFirst();
-        return optionalForecastRound.isPresent();
+        ForecastRound forecastRound = new ForecastRound(rawData.currentRound(), rawData.league().leagueId(), rawData.league().season());
+        return forecastRepository.existsById(forecastRound);
     }
 
+    /**
+     * Check if a match of the current round has already started (or been played).
+     * A round that has started is not forecasted anymore: its played matches would end up in the results used to
+     * forecast the round itself. Postponed and cancelled matches do not count as started.
+     * @param rawData - ForecastRawData containing the results and the current round of a specific league
+     * @return true if at least one match of the current round has started, false otherwise
+     */
     public boolean currentRoundAlreadyStarted(ForecastRawData rawData) {
-        // get all results for current round.
-        List<Result> currentRoundResults = rawData.results().stream()
+        return rawData.results().stream()
                 .filter(result -> result.round() == rawData.currentRound())
-                .toList();
-        // if any of the results has not status NS, then the current round has already started and we should not forecast for this round.
-        return currentRoundResults.stream().anyMatch(result -> !result.matchStatus().equals("NS"));
+                .anyMatch(result -> result.matchStatus() != null && !NOT_STARTED_STATUSES.contains(result.matchStatus()));
     }
 
     /**
@@ -104,6 +102,9 @@ public class ForecastService {
      */
     public boolean canForecastResults(List<Result> results) {
         // check if current round is not last round, in that case no forecasts are needed anymore
+        if (results == null || results.isEmpty()) {
+            return false;
+        }
         Result result = results.getLast();
         if (result == null || result.isCurrent()) {
             return false;
@@ -154,6 +155,10 @@ public class ForecastService {
             int teamScore = 0;
             int opponentScore = 0;
 
+            // a team without a match in the current round (bye, match moved to another round) has nothing to forecast
+            if (nextMatch == null) {
+                continue;
+            }
             if (lastResults.size() >= 6) {
                 CalculationContext calculationContext = new CalculationContext(teams.size(), team, opponent, teamScore, opponentScore, nextMatch, lastResults, rawData.standings());
                 calculationContexts.add(calculationContext);

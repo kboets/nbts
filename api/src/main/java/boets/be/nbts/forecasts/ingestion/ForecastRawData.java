@@ -1,4 +1,4 @@
-package boets.be.nbts.datacollector.models;
+package boets.be.nbts.forecasts.ingestion;
 
 import boets.be.nbts.leagues.domain.models.ForecastLeague;
 import boets.be.nbts.results.domain.models.Result;

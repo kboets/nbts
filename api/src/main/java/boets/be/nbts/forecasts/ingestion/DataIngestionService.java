@@ -1,7 +1,5 @@
-package boets.be.nbts.datacollector.forecast;
+package boets.be.nbts.forecasts.ingestion;
 
-import boets.be.nbts.datacollector.models.ForecastCollectedEvent;
-import boets.be.nbts.datacollector.models.ForecastRawData;
 import boets.be.nbts.leagues.LeagueForecastApi;
 import boets.be.nbts.results.ResultForecastApi;
 import boets.be.nbts.results.domain.models.Result;

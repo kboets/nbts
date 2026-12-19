@@ -1,7 +1,7 @@
 package boets.be.nbts.forecasts.eventhandlers;
 
-import boets.be.nbts.datacollector.models.ForecastCollectedEvent;
-import boets.be.nbts.datacollector.models.ForecastRawData;
+import boets.be.nbts.forecasts.ingestion.ForecastCollectedEvent;
+import boets.be.nbts.forecasts.ingestion.ForecastRawData;
 import boets.be.nbts.forecasts.domain.ForecastEntity;
 import boets.be.nbts.forecasts.domain.ForecastRepository;
 import boets.be.nbts.forecasts.domain.ForecastService;
@@ -19,6 +19,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class ForecastEventHandlerTest {
@@ -100,5 +101,38 @@ class ForecastEventHandlerTest {
         assertThat(details.get(1).totalOpponentPoints()).isEqualTo(40);
         assertThat(details.get(1).totalPoints()).isEqualTo(-40);
         assertThat(details.get(1).calculationHtml()).endsWith("<p>0 - (40) = <b>-40</b></p>");
+    }
+
+    @Test
+    void skipsLeagueWhenTheCurrentRoundHasAlreadyStarted() {
+        ForecastService service = mock(ForecastService.class);
+        PointsCalculationEngine engine = mock(PointsCalculationEngine.class);
+        ForecastRawData raw = new ForecastRawData(new ForecastLeague(1, "League", 2026, "BE"), List.of(), List.of(), 8);
+        when(service.currentRoundAlreadyStarted(raw)).thenReturn(true);
+
+        new ForecastEventHandler(service, engine).onForecastDataCollected(new ForecastCollectedEvent(List.of(raw)));
+
+        verify(service, never()).prepareDataForForecasting(any());
+        verify(service, never()).saveForecast(any(), any());
+    }
+
+    @Test
+    void skipsLeagueWithoutCalculationContextsAndForecastsTheOthers() {
+        ForecastService service = mock(ForecastService.class);
+        PointsCalculationEngine engine = mock(PointsCalculationEngine.class);
+        Result next = new Result(2, "Other", "A", "B", null, null,
+                LocalDate.of(2026, 1, 8), "NS", false, false, 8, true);
+        ForecastRawData empty = new ForecastRawData(new ForecastLeague(1, "League", 2026, "BE"), List.of(), List.of(), 8);
+        ForecastRawData other = new ForecastRawData(new ForecastLeague(2, "Other", 2026, "NL"), List.of(next), List.of(), 8);
+        when(service.canForecastResults(any())).thenReturn(true);
+        when(service.prepareDataForForecasting(empty)).thenReturn(List.of());
+        when(service.prepareDataForForecasting(other)).thenReturn(List.of(
+                new CalculationContext(2, "A", "B", 10, 0, next, List.of(), List.of(), "")));
+        when(engine.calculateTotalPoints(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        new ForecastEventHandler(service, engine).onForecastDataCollected(new ForecastCollectedEvent(List.of(empty, other)));
+
+        verify(service).saveForecast(eq(new ForecastRound(8, 2, 2026)), any());
+        verify(service, never()).saveForecast(eq(new ForecastRound(8, 1, 2026)), any());
     }
 }

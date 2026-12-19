@@ -1,4 +1,4 @@
-package boets.be.nbts.datacollector.models;
+package boets.be.nbts.forecasts.ingestion;
 
 import java.util.List;
 
