@@ -28,6 +28,9 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -37,6 +40,9 @@ class ForecastServiceTest {
 
     @Mock
     private ForecastRepository forecastRepository;
+
+    @Mock
+    private ForecastCalculator forecastCalculator;
 
     @InjectMocks
     private ForecastService forecastService;
@@ -87,41 +93,10 @@ class ForecastServiceTest {
         assertThat(hasEnoughResults).isTrue();
     }
 
-    @Test
-    void getNextRound_shouldReturnEmptyWhenFollowingRoundDoesNotExist() {
-        Optional<Result> nextRound = getNextRound(List.of(
-                result(6, false),
-                result(7, true)
-        ));
-
-        assertThat(nextRound).isEmpty();
-    }
-
-    @Test
-    void getNextRound_shouldReturnFollowingRoundWhenPresent() {
-        Result expectedNextRound = result(8, false);
-
-        Optional<Result> nextRound = getNextRound(List.of(
-                result(6, false),
-                result(7, true),
-                expectedNextRound
-        ));
-
-        assertThat(nextRound).contains(expectedNextRound);
-    }
-
     private boolean hasEnoughResultsForForecasting(List<Result> results) {
         return ReflectionTestUtils.invokeMethod(
                 forecastService,
                 "hasEnoughResultsForForecasting",
-                results
-        );
-    }
-
-    private Optional<Result> getNextRound(List<Result> results) {
-        return ReflectionTestUtils.invokeMethod(
-                forecastService,
-                "getNextRound",
                 results
         );
     }
@@ -199,8 +174,86 @@ class ForecastServiceTest {
 
     @Test
     void prepareDataForForecasting_shouldSkipTeamsWithoutAMatchInTheCurrentRound() {
-        // teams A, B, C and D each played 3 home and 3 away matches in rounds 1 to 6;
-        // in round 7 only A - B is scheduled, so C and D have no next match
+        ForecastRawData rawData = leagueInRoundSeven("NS");
+
+        List<CalculationContext> contexts = forecastService.prepareDataForForecasting(rawData);
+
+        assertThat(contexts).extracting(CalculationContext::team).containsExactlyInAnyOrder("A", "B");
+        assertThat(contexts).allSatisfy(context -> assertThat(context.nextMatch().resultId()).isEqualTo(NEXT_MATCH_ID));
+    }
+
+    @Test
+    void forecastCurrentRound_shouldCalculateAndStoreTheForecastOfTheCurrentRound() {
+        ForecastRawData rawData = leagueInRoundSeven("NS");
+        Forecast forecast = new Forecast("Allsvenskan", "SE", 7, List.of());
+        when(forecastRepository.existsById(new ForecastRound(7, 1, 2026))).thenReturn(false);
+        when(forecastCalculator.calculate(eq(rawData.league()), anyList())).thenReturn(forecast);
+
+        forecastService.forecastCurrentRound(rawData);
+
+        verify(forecastRepository).save(new ForecastEntity(new ForecastRound(7, 1, 2026), List.of(forecast)));
+    }
+
+    @Test
+    void forecastCurrentRound_shouldSkipARoundThatIsAlreadyForecasted() {
+        ForecastRawData rawData = leagueInRoundSeven("NS");
+        when(forecastRepository.existsById(new ForecastRound(7, 1, 2026))).thenReturn(true);
+
+        forecastService.forecastCurrentRound(rawData);
+
+        verify(forecastCalculator, never()).calculate(any(), any());
+        verify(forecastRepository, never()).save(any());
+    }
+
+    @Test
+    void forecastCurrentRound_shouldSkipARoundThatHasAlreadyStarted() {
+        ForecastRawData rawData = leagueInRoundSeven("1H");
+
+        forecastService.forecastCurrentRound(rawData);
+
+        verify(forecastCalculator, never()).calculate(any(), any());
+        verify(forecastRepository, never()).save(any());
+    }
+
+    @Test
+    void forecastCurrentRound_shouldSkipALeagueWithoutEnoughResults() {
+        ForecastRawData rawData = rawData(7, matchWithStatus(1, 7, "NS"));
+
+        forecastService.forecastCurrentRound(rawData);
+
+        verify(forecastCalculator, never()).calculate(any(), any());
+        verify(forecastRepository, never()).save(any());
+    }
+
+    @Test
+    void createForecast_shouldStoreNothingWhenNoTeamCanBeForecasted() {
+        ForecastRawData rawData = rawData(7, matchWithStatus(1, 7, "NS"));
+
+        assertThat(forecastService.createForecast(rawData)).isEmpty();
+
+        verify(forecastCalculator, never()).calculate(any(), any());
+        verify(forecastRepository, never()).save(any());
+    }
+
+    @Test
+    void getForecasts_shouldReturnTheStoredForecastsOrNothing() {
+        Forecast forecast = new Forecast("Allsvenskan", "SE", 7, List.of());
+        when(forecastRepository.findById(new ForecastRound(7, 1, 2026)))
+                .thenReturn(Optional.of(new ForecastEntity(new ForecastRound(7, 1, 2026), List.of(forecast))));
+        when(forecastRepository.findById(new ForecastRound(8, 1, 2026))).thenReturn(Optional.empty());
+
+        assertThat(forecastService.getForecasts(1, 7, 2026)).containsExactly(forecast);
+        assertThat(forecastService.getForecasts(1, 8, 2026)).isEmpty();
+    }
+
+    private static final int NEXT_MATCH_ID = 100;
+
+    /**
+     * Teams A, B, C and D each played 3 home and 3 away matches in rounds 1 to 6.
+     * In the current round 7 only A - B is scheduled (with the given status), so C and D have no next match;
+     * round 8 is still to come.
+     */
+    private ForecastRawData leagueInRoundSeven(String nextMatchStatus) {
         List<Result> results = new ArrayList<>();
         String[][] fixtures = {
                 {"A", "B"}, {"C", "D"}, {"B", "C"}, {"D", "A"}, {"A", "C"}, {"B", "D"},
@@ -209,15 +262,11 @@ class ForecastServiceTest {
             int round = i / 2 + 1;
             results.add(createResult(i + 1, fixtures[i][0], fixtures[i][1], round, LocalDate.of(2026, 1, round), false));
         }
-        Result next = new Result(100, "Allsvenskan", "A", "B", null, null,
-                LocalDate.of(2026, 1, 7), "NS", false, false, 7, true);
-        results.add(next);
-        ForecastRawData rawData = new ForecastRawData(new ForecastLeague(1, "Allsvenskan", 2026, "SE"), results, List.of(), 7);
-
-        List<CalculationContext> contexts = forecastService.prepareDataForForecasting(rawData);
-
-        assertThat(contexts).extracting(CalculationContext::team).containsExactlyInAnyOrder("A", "B");
-        assertThat(contexts).allSatisfy(context -> assertThat(context.nextMatch()).isEqualTo(next));
+        results.add(new Result(NEXT_MATCH_ID, "Allsvenskan", "A", "B", null, null,
+                LocalDate.of(2026, 1, 7), nextMatchStatus, false, false, 7, true));
+        results.add(new Result(101, "Allsvenskan", "C", "D", null, null,
+                LocalDate.of(2026, 1, 8), "NS", false, false, 8, false));
+        return new ForecastRawData(new ForecastLeague(1, "Allsvenskan", 2026, "SE"), results, List.of(), 7);
     }
 
     private ForecastRawData rawData(int currentRound, Result... results) {

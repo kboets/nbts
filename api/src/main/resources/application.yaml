@@ -12,10 +12,16 @@ spring:
     authentication-database: admin
     username: ${MONGO_USERNAME}
     password: ${MONGO_PASSWORD}
-#  modulith:
-#    events:
+  modulith:
+    events:
 #      jdbc:
 #        schema: leagues
+      # a successfully handled event publication is deleted instead of kept forever
+      completion-mode: delete
+      staleness:
+        # a publication still being processed after this long (e.g. the application stopped) is marked failed,
+        # so the clean up of failed forecast publications removes it
+        processing: 1h
   application:
     name: nbts
     version: @project.version@

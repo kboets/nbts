@@ -1,5 +1,6 @@
 package boets.be.nbts.forecasts.ingestion;
 
+import boets.be.nbts.forecasts.domain.ForecastService;
 import boets.be.nbts.leagues.LeagueForecastApi;
 import boets.be.nbts.results.ResultForecastApi;
 import boets.be.nbts.results.domain.models.Result;
@@ -8,7 +9,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.util.List;
 import java.util.Objects;
@@ -22,15 +23,20 @@ public class DataIngestionService {
 
     private final LeagueForecastApi leagueForecastApi;
     private final ResultForecastApi resultForecastApi;
+    private final ForecastService forecastService;
     private final ApplicationEventPublisher eventPublisher;
+    private final TransactionOperations transactionOperations;
     private final Executor forecastIngestionExecutor;
 
     public DataIngestionService(LeagueForecastApi leagueForecastApi, ResultForecastApi resultForecastApi,
-                                ApplicationEventPublisher eventPublisher,
+                                ForecastService forecastService, ApplicationEventPublisher eventPublisher,
+                                TransactionOperations transactionOperations,
                                 @Qualifier("forecastIngestionExecutor") Executor forecastIngestionExecutor) {
         this.leagueForecastApi = leagueForecastApi;
         this.resultForecastApi = resultForecastApi;
+        this.forecastService = forecastService;
         this.eventPublisher = eventPublisher;
+        this.transactionOperations = transactionOperations;
         this.forecastIngestionExecutor = forecastIngestionExecutor;
     }
 
@@ -40,9 +46,10 @@ public class DataIngestionService {
      * 1. Retrieves all the selected leagues for which the forecasts should be calculated.
      * 2. For each league, retrieves the results and standings for forecasting in parallel using CompletableFuture.
      * 3. Waits for all external calls to finish.
-     * 4. Publishes an event across the Spring Modulith boundary with the collected forecast data.
+     * 4. Publishes an event with the collected forecast data of every league whose current round is not forecasted yet.
+     * No transaction is open while the data is collected: only the publishing runs in a (short) transaction, which
+     * {@code @ApplicationModuleListener} needs to receive the events, after the commit.
      */
-    @Transactional
     @Scheduled(cron = "0 */10 * ? * *")
     public void triggerDataIngestion() {
         log.info("[FORECASTS] Triggering data ingestion");
@@ -76,10 +83,24 @@ public class DataIngestionService {
                 .filter(Objects::nonNull)
                 .toList();
 
-        //4. Publish event across Spring Modulith boundary
-        log.info("[FORECASTS] ************** Publishing ForecastCollectedEvent with {} raw data entries ***********************", rawDataList.size());
-        rawDataList.forEach(rawData ->
+        //4. Publish an event for every league that still needs a forecast for its current round
+        var rawDataToForecast = rawDataList.stream()
+                .filter(rawData -> {
+                    boolean alreadyCalculated = forecastService.isForecastAlreadyCalculated(rawData);
+                    if (alreadyCalculated) {
+                        log.debug("[FORECASTS] Forecast already calculated for league {} and round {}, nothing to publish",
+                                rawData.league().name(), rawData.currentRound());
+                    }
+                    return !alreadyCalculated;
+                })
+                .toList();
+        if (rawDataToForecast.isEmpty()) {
+            log.info("[FORECASTS] No league needs a new forecast");
+            return;
+        }
+        log.info("[FORECASTS] ************** Publishing ForecastCollectedEvent with {} raw data entries ***********************", rawDataToForecast.size());
+        transactionOperations.executeWithoutResult(status -> rawDataToForecast.forEach(rawData ->
                 eventPublisher.publishEvent(new ForecastCollectedEvent(List.of(rawData)))
-        );
+        ));
     }
 }

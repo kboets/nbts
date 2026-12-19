@@ -5,29 +5,70 @@ import boets.be.nbts.forecasts.domain.calculator.CalculationContext;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import boets.be.nbts.results.domain.models.Result;
-import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+@Slf4j
 @Service
-@Getter
 @RequiredArgsConstructor
 public class ForecastService {
 
-    private final ConcurrentHashMap<ForecastRound, List<Forecast>> forecastCache = new ConcurrentHashMap<>();
     public static final int TOP_FORECAST_MIN_POINTS = 100;
     /** Match statuses (API-Football) of a match that is not being played and has not been played. */
     private static final Set<String> NOT_STARTED_STATUSES = Set.of("TBD", "NS", "PST", "CANC");
 
     private final ForecastRepository forecastRepository;
+    private final ForecastCalculator forecastCalculator;
+
+    /**
+     * Forecast the current round of a league, unless that is not needed or not possible:
+     * the round is already forecasted, it has already started, or there are not enough results yet.
+     * @param rawData - ForecastRawData containing the collected data of a specific league
+     */
+    public void forecastCurrentRound(ForecastRawData rawData) {
+        //A. check if the current round is already forecasted
+        if (isForecastAlreadyCalculated(rawData)) {
+            log.debug("[FORECASTS] Forecast already calculated for league {} and round {}, skipping forecasting", rawData.league().name(), rawData.currentRound());
+            return;
+        }
+        //B. check if the current round has already started
+        if (currentRoundAlreadyStarted(rawData)) {
+            log.info("[FORECASTS] Current round {} of league {} has already started, skipping forecasting", rawData.currentRound(), rawData.league().name());
+            return;
+        }
+        //C. check if there are enough results to forecast
+        if (!canForecastResults(rawData.results())) {
+            log.info("[FORECASTS] Not enough results to forecast for league {} and round {}, skipping forecasting", rawData.league().name(), rawData.currentRound());
+            return;
+        }
+        createForecast(rawData);
+    }
+
+    /**
+     * Calculate the forecast of the current round of a league and store it.
+     * @param rawData - ForecastRawData containing the collected data of a specific league
+     * @return the stored forecast, or empty when no team has enough results and a match in the current round
+     */
+    public Optional<Forecast> createForecast(ForecastRawData rawData) {
+        List<CalculationContext> calculationContexts = prepareDataForForecasting(rawData);
+        if (calculationContexts.isEmpty()) {
+            log.info("[FORECASTS] No team of league {} has enough results and a match in round {}, skipping forecasting", rawData.league().name(), rawData.currentRound());
+            return Optional.empty();
+        }
+        Forecast forecast = forecastCalculator.calculate(rawData.league(), calculationContexts);
+        ForecastRound forecastRound = new ForecastRound(forecast.round(), rawData.league().leagueId(), rawData.league().season());
+        saveForecast(forecastRound, List.of(forecast));
+        log.info("[FORECASTS] Forecast successful created for league and round : {}, {}", rawData.league().name(), forecast.round());
+        return Optional.of(forecast);
+    }
 
     /**
      * Get all forecast details with more than {@value #TOP_FORECAST_MIN_POINTS} total points, highest first.
@@ -55,18 +96,12 @@ public class ForecastService {
     }
 
     public List<Forecast> getForecasts(int leagueId, int round, int season) {
-        ForecastRound forecastRound = new ForecastRound(round, leagueId, season);
-        var forecasts = forecastRepository.findById(forecastRound);
-        if (forecasts.isPresent()) {
-            return forecasts.get().forecasts();
-        } else {
-            return forecastCache.getOrDefault(forecastRound, List.of());
-        }
-
+        return forecastRepository.findById(new ForecastRound(round, leagueId, season))
+                .map(ForecastEntity::forecasts)
+                .orElse(List.of());
     }
 
     public void saveForecast(ForecastRound forecastRound, List<Forecast> forecasts) {
-        forecastCache.put(forecastRound, forecasts);
         ForecastEntity forecastEntity = new ForecastEntity(forecastRound, forecasts);
         forecastRepository.save(forecastEntity);
     }
@@ -171,11 +206,6 @@ public class ForecastService {
     private boolean hasEnoughResultsForForecasting(List<Result> results) {
         var currentRound = results.stream().filter(Result::isCurrent).findFirst();
         return currentRound.filter(result -> result.round() >= 7).isPresent();
-    }
-
-    private Optional<Result> getNextRound(List<Result> results) {
-        var currentRound = results.stream().filter(Result::isCurrent).findFirst();
-        return currentRound.flatMap(result -> results.stream().filter(r -> r.round() == result.round() + 1).findFirst());
     }
 
 
