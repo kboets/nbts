@@ -16,4 +16,10 @@ public interface ResultForecastApi {
     List<Standing> getStandingsForForecasting(int leagueId, int season, int round);
 
     Optional<Result> getCurrentRound(int leagueId, int season);
+
+    /**
+     * @return the standings stored for the given round (the standings a forecast of that round used), without
+     * fetching them; empty when none were stored for that round
+     */
+    Optional<List<Standing>> findStoredStandings(int leagueId, int season, int round);
 }

@@ -2,6 +2,7 @@ package boets.be.nbts.forecasts.domain;
 
 import boets.be.nbts.forecasts.domain.calculator.*;
 import boets.be.nbts.forecasts.domain.models.Forecast;
+import boets.be.nbts.forecasts.domain.models.ForecastDetail;
 import boets.be.nbts.leagues.domain.models.ForecastLeague;
 import boets.be.nbts.results.domain.models.Result;
 import boets.be.nbts.results.domain.models.Standing;
@@ -38,6 +39,7 @@ class ForecastCalculatorTest {
         assertThat(forecast.leagueName()).isEqualTo("League");
         assertThat(forecast.countryCode()).isEqualTo("BE");
         assertThat(forecast.round()).isEqualTo(2);
+        assertThat(forecast.forecastDetails()).extracting(ForecastDetail::matchId).containsExactly(2);
         assertThat(forecast.forecastDetails()).singleElement().satisfies(detail -> {
             assertThat(detail.totalOwnPoints()).isEqualTo(130);
             assertThat(detail.totalOpponentPoints()).isNull();

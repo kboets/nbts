@@ -8,6 +8,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -33,6 +34,14 @@ public class StandingService {
     @Cacheable(value = "standings", key = "#league + ':' + #season + ':' + #round")
     public List<Standing> getStandingsByLeagueSeasonAndRound(int league, int season, int round) {
         return getStoredOrFetchedStandings(league, season, round);
+    }
+
+    /**
+     * Standings stored for a given round, without fetching them: empty when none were stored for that round.
+     */
+    public Optional<List<Standing>> findStoredStandings(int league, int season, int round) {
+        return standingsRepository.findById(new LeagueSeasonRoundId(league, season, round))
+                .map(StandingsEntity::standings);
     }
 
     private List<Standing> getStoredOrFetchedStandings(int league, int season, int round) {

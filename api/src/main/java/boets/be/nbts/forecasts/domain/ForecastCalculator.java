@@ -34,7 +34,8 @@ public class ForecastCalculator {
             int totalOwnPoints = resultContext.teamScore() + resultContext.opponentRankScore();
             ForecastDetail detail = new ForecastDetail(resultContext.nextMatch().matchDate(), resultContext.nextMatch().homeTeam(),
                     resultContext.team(), resultContext.opponent(), resultContext.teamScore(), resultContext.opponentRankScore(),
-                    totalOwnPoints, null, totalOwnPoints, resultContext.calculationHtml());
+                    totalOwnPoints, null, totalOwnPoints, resultContext.calculationHtml(),
+                    resultContext.nextMatch().resultId());
             detailsByMatch.add(new ForecastForMatch(resultContext.nextMatch().resultId(), detail));
         }
 

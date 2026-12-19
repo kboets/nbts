@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public interface ForecastRepositoryCustom {
 
@@ -27,4 +28,10 @@ public interface ForecastRepositoryCustom {
      * Each returned {@link Forecast} contains exactly one forecast detail.
      */
     Page<Forecast> findNextRoundForecastDetails(LocalDate fromDate, Integer minPoints, Pageable pageable);
+
+    /**
+     * Find all forecast details with at least the given total points, across all stored rounds, each with the round
+     * it belongs to.
+     */
+    List<RoundForecastDetail> findForecastDetailsWithMinPoints(int minPoints);
 }
