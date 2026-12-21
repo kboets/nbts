@@ -183,6 +183,34 @@ class ForecastRepositoryIntegrationTest {
                 });
     }
 
+    @Test
+    void findsForecastDetailsWithMinPointsWithTheirRoundAndKeepsTheMatchId() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(MongoAutoConfiguration.class, DataMongoAutoConfiguration.class,
+                        DataMongoRepositoriesAutoConfiguration.class))
+                .withUserConfiguration(RepositoryConfiguration.class)
+                .withPropertyValues(
+                        "spring.mongodb.uri=" + SharedMongoContainer.uriForDatabase("nbts_forecasts_min_points"))
+                .run(context -> {
+                    ForecastRepository repository = context.getBean(ForecastRepository.class);
+                    repository.deleteAll();
+                    ForecastDetail withMatchId = new ForecastDetail(LocalDate.of(2026, 5, 1), "A1", "A1", "Opponent",
+                            0, 0, 170, 10, 160, "<p></p>", 501);
+                    repository.save(new ForecastEntity(new ForecastRound(10, 1, 2026), List.of(
+                            new Forecast("League A", "BE", 10, List.of(withMatchId, detail("A2", 159))))));
+                    repository.save(new ForecastEntity(new ForecastRound(11, 2, 2025), List.of(
+                            new Forecast("League B", "NL", 11, List.of(detail("B1", 200))))));
+
+                    List<RoundForecastDetail> details = repository.findForecastDetailsWithMinPoints(160);
+
+                    assertThat(details).containsExactlyInAnyOrder(
+                            new RoundForecastDetail(new ForecastRound(10, 1, 2026), "League A", "BE", withMatchId),
+                            new RoundForecastDetail(new ForecastRound(11, 2, 2025), "League B", "NL", detail("B1", 200)));
+                    assertThat(repository.findById(new ForecastRound(10, 1, 2026)).orElseThrow()
+                            .forecasts().getFirst().forecastDetails().getFirst().matchId()).isEqualTo(501);
+                });
+    }
+
     private static ForecastDetail detail(String team, int totalPoints) {
         return detail(team, totalPoints, LocalDate.of(2026, 5, 1));
     }

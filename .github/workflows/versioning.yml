@@ -39,13 +39,17 @@ jobs:
           set -euo pipefail
           
           # 1. Get the branch name from the merge commit message
-          # This looks at the last commit message to find "feature/" or "bugfix/"
+          # This looks at the last commit message to find "[MAJOR]", "feature/" or "bugfix/".
+          # A merge commit message holds the PR title, so "[MAJOR]" in the PR title triggers a major bump.
           LAST_MSG=$(git log -1 --pretty=%B)
-          
+
           CURRENT_VERSION="${{ steps.version.outputs.current_version }}"
           IFS='.' read -r MAJOR MINOR PATCH <<< "${CURRENT_VERSION}"
-          
-          if [[ "$LAST_MSG" == *"feature/"* ]]; then
+
+          if [[ "${LAST_MSG^^}" == *"[MAJOR]"* ]]; then
+            echo "Detected [MAJOR] in merge message. Bumping Major version."
+            NEXT_VERSION="$((MAJOR + 1)).0.0"
+          elif [[ "$LAST_MSG" == *"feature/"* ]]; then
             echo "Detected Feature merge. Bumping Minor version."
             NEW_MINOR=$((MINOR + 1))
             NEXT_VERSION="${MAJOR}.${NEW_MINOR}.0"

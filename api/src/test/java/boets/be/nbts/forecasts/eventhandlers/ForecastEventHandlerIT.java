@@ -2,13 +2,14 @@ package boets.be.nbts.forecasts.eventhandlers;
 
 import boets.be.nbts.CleanFlywayTestConfiguration;
 import boets.be.nbts.TestcontainersConfiguration;
-import boets.be.nbts.datacollector.models.ForecastCollectedEvent;
-import boets.be.nbts.datacollector.models.ForecastRawData;
+import boets.be.nbts.forecasts.ingestion.ForecastCollectedEvent;
+import boets.be.nbts.forecasts.ingestion.ForecastRawData;
 import boets.be.nbts.forecasts.domain.ForecastRepository;
 import boets.be.nbts.forecasts.domain.ForecastService;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastDetail;
 import boets.be.nbts.forecasts.domain.models.ForecastRound;
+import boets.be.nbts.leagues.LeagueForecastApi;
 import boets.be.nbts.leagues.domain.models.ForecastLeague;
 import boets.be.nbts.results.domain.ResultService;
 import boets.be.nbts.results.domain.StandingService;
@@ -21,6 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Duration;
@@ -54,6 +56,10 @@ class ForecastEventHandlerIT {
 
     @Autowired
     private ForecastEventHandler forecastEventHandler;
+
+    // the data ingestion of the forecasts module needs the leagues module; this test publishes the collected data itself
+    @MockitoBean
+    private LeagueForecastApi leagueForecastApi;
 
     @BeforeEach
     void setup() {

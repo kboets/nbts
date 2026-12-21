@@ -18,3 +18,10 @@ nbts:
     retry-wait: 0s
   restCountries:
     key: test-rest-countries-key
+  forecasts:
+    review:
+      # no review runs during the tests (they test the review themselves)
+      initial-delay: 365d
+    event-cleanup:
+      # no clean up runs during the tests
+      initial-delay: 365d

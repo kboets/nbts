@@ -8,6 +8,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -22,20 +23,42 @@ public class StandingService {
     public List<Standing> getStandingsByLeagueAndSeason(int league, int season) {
         // get the current round (persisted per day and league)
         int currentRound = roundService.getCurrentRound(league, season);
-        LeagueSeasonRoundId id = new LeagueSeasonRoundId(league, season, currentRound);
+        return getStoredOrFetchedStandings(league, season, currentRound);
+    }
 
-        // standings already persisted for this league, season and current round
-        if (currentRound > 0) {
+    /**
+     * Standings for a given round: the standings stored for that round, or else the standings fetched now, which are
+     * stored for that round. Used for a round that is not (yet) the current round of the API, e.g. the next round
+     * once the current round has been played.
+     */
+    @Cacheable(value = "standings", key = "#league + ':' + #season + ':' + #round")
+    public List<Standing> getStandingsByLeagueSeasonAndRound(int league, int season, int round) {
+        return getStoredOrFetchedStandings(league, season, round);
+    }
+
+    /**
+     * Standings stored for a given round, without fetching them: empty when none were stored for that round.
+     */
+    public Optional<List<Standing>> findStoredStandings(int league, int season, int round) {
+        return standingsRepository.findById(new LeagueSeasonRoundId(league, season, round))
+                .map(StandingsEntity::standings);
+    }
+
+    private List<Standing> getStoredOrFetchedStandings(int league, int season, int round) {
+        LeagueSeasonRoundId id = new LeagueSeasonRoundId(league, season, round);
+
+        // standings already persisted for this league, season and round
+        if (round > 0) {
             var storedStandings = standingsRepository.findById(id);
             if (storedStandings.isPresent()) {
-                log.debug("Using stored standings for league {}, season {} and round {}", league, season, currentRound);
+                log.debug("Using stored standings for league {}, season {} and round {}", league, season, round);
                 return storedStandings.get().standings();
             }
         }
 
         log.debug("Fetching standings for league {} and season {}", league, season);
         List<Standing> standings = standingClientService.getStandingsByLeagueAndSeason(league, season);
-        if (currentRound > 0 && standings != null && !standings.isEmpty()) {
+        if (round > 0 && standings != null && !standings.isEmpty()) {
             standingsRepository.save(new StandingsEntity(id, standings));
         }
         return standings;

@@ -54,7 +54,8 @@ export class AppMenu {
                 icon: 'pi pi-fw pi-briefcase',
                 path: '/pages',
                 items: [
-                    { label: 'Overzicht', icon: 'fa-solid fa-scale-unbalanced', routerLink: ['/nbts/forecasts'] }
+                    { label: 'Overzicht', icon: 'fa-solid fa-scale-unbalanced', routerLink: ['/nbts/forecasts'] },
+                    { label: 'Review', icon: 'fa-solid fa-list-check', routerLink: ['/nbts/reviews'] }
                     // {
                     //     label: 'Landing',
                     //     icon: 'pi pi-fw pi-globe',

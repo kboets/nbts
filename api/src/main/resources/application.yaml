@@ -12,10 +12,16 @@ spring:
     authentication-database: admin
     username: ${MONGO_USERNAME}
     password: ${MONGO_PASSWORD}
-#  modulith:
-#    events:
+  modulith:
+    events:
 #      jdbc:
 #        schema: leagues
+      # a successfully handled event publication is deleted instead of kept forever
+      completion-mode: delete
+      staleness:
+        # a publication still being processed after this long (e.g. the application stopped) is marked failed,
+        # so the clean up of failed forecast publications removes it
+        processing: 1h
   application:
     name: nbts
     version: @project.version@
@@ -40,6 +46,19 @@ nbts:
   results:
     # an overdue match (NS after its date) triggers a new fetch of the results at most this often
     overdue-refresh-interval: 3h
+  forecasts:
+    review:
+      # the forecasts are compared with the actual results this long after the application has started...
+      initial-delay: 1m
+      # ...and then again after every interval while it runs (each run catches up on everything not reviewed yet)
+      interval: 3h
+      # a match still not played this long after its date is reviewed as not played (played matches: any age)
+      max-age: 30d
+    event-cleanup:
+      # failed forecast event publications are cleaned up this long after the application has started...
+      initial-delay: 5m
+      # ...and then again after every interval while it runs
+      interval: 1d
   restCountries:
     key: ${REST_COUNTRIES_API_KEY}
   cache:
