@@ -11,7 +11,7 @@ import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ReviewService } from '../../service/review.service';
 import { HttpErrorService } from '../../service/http-error.service';
-import { ForecastReview, OutcomeCounts, ReviewSummary } from '../../shared/models/forecastReview';
+import { ForecastReview, LeagueSummary, OutcomeCounts, ReviewSummary } from '../../shared/models/forecastReview';
 import { Page } from '../../shared/models/page';
 import { outcomeLabel, outcomeSeverity, score } from './review-display';
 import { ReviewMatchComponent } from './review-match.component';
@@ -94,7 +94,7 @@ export class ReviewLeaguesComponent {
 
     private readonly selectedLeagueId = signal<number | undefined>(undefined);
     /** the chosen league, or the first league until one is chosen */
-    readonly selectedLeague = computed(() => this.leagues().find((league) => league.leagueId === this.selectedLeagueId()) ?? this.leagues()[0]);
+    readonly selectedLeague = computed<LeagueSummary | undefined>(() => this.leagues().find((league) => league.leagueId === this.selectedLeagueId()) ?? this.leagues()[0]);
 
     /**
      * How the reviews of the chosen league turned out, at the chosen threshold; undefined while loading.
