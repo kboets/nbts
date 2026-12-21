@@ -1,0 +1,216 @@
+package boets.be.nbts.forecasts.review;
+
+import boets.be.nbts.forecasts.review.ForecastReviewSummary.LeagueSummary;
+import boets.be.nbts.forecasts.review.ForecastReviewSummary.PointsRangeSummary;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.groups.Tuple.tuple;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class ForecastReviewQueryServiceTest {
+
+    private static final PageRequest ORDERED_PAGE = PageRequest.of(1, 10, ForecastReviewQueryService.REVIEW_ORDER);
+
+    private final ForecastReviewRepository repository = mock(ForecastReviewRepository.class);
+    private final ForecastReviewQueryService service = new ForecastReviewQueryService(repository);
+
+    @Test
+    void summarisesInTotalPerLeagueAndPerPointsRange() {
+        when(repository.findAll()).thenReturn(List.of(
+                review(144, "Jupiler Pro League", "BE", 165, MatchOutcome.WIN),
+                review(144, "Jupiler Pro League", "BE", 179, MatchOutcome.DRAW),
+                review(144, "Jupiler Pro League", "BE", 185, MatchOutcome.WIN),
+                review(113, "Allsvenskan", "SE", 200, MatchOutcome.LOSS),
+                review(113, "Allsvenskan", "SE", 260, MatchOutcome.NOT_PLAYED)));
+
+        ForecastReviewSummary summary = service.getSummary();
+
+        assertThat(summary.total()).isEqualTo(new OutcomeCounts(5, 4, 2, 1, 1, 1, new BigDecimal("50.0")));
+        assertThat(summary.perLeague()).containsExactly(
+                new LeagueSummary(113, "Allsvenskan", "SE", new OutcomeCounts(2, 1, 0, 0, 1, 1, new BigDecimal("0.0"))),
+                new LeagueSummary(144, "Jupiler Pro League", "BE",
+                        new OutcomeCounts(3, 3, 2, 1, 0, 0, new BigDecimal("66.7"))));
+        assertThat(summary.perPointsRange()).containsExactly(
+                new PointsRangeSummary(160, 179, new OutcomeCounts(2, 2, 1, 1, 0, 0, new BigDecimal("50.0"))),
+                new PointsRangeSummary(180, 199, new OutcomeCounts(1, 1, 1, 0, 0, 0, new BigDecimal("100.0"))),
+                new PointsRangeSummary(200, 219, new OutcomeCounts(1, 1, 0, 0, 1, 0, new BigDecimal("0.0"))),
+                new PointsRangeSummary(240, null, new OutcomeCounts(1, 0, 0, 0, 0, 1, null)));
+    }
+
+    @Test
+    void summaryOfNoReviewsHasNoSuccessRate() {
+        when(repository.findAll()).thenReturn(List.of());
+
+        ForecastReviewSummary summary = service.getSummary();
+
+        assertThat(summary.total()).isEqualTo(new OutcomeCounts(0, 0, 0, 0, 0, 0, null));
+        assertThat(summary.perLeague()).isEmpty();
+        assertThat(summary.perPointsRange()).isEmpty();
+    }
+
+    @Test
+    void summaryUsesTheNameOfTheMostRecentReviewOfALeague() {
+        when(repository.findAll()).thenReturn(List.of(
+                review(144, "Jupiler Pro League", "BE", 170, MatchOutcome.WIN, LocalDate.of(2026, 12, 13)),
+                review(144, "First Division A", "BE", 170, MatchOutcome.WIN, LocalDate.of(2025, 12, 13))));
+
+        assertThat(service.getSummary().perLeague()).extracting(LeagueSummary::leagueName)
+                .containsExactly("Jupiler Pro League");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"160,160", "179,160", "180,180", "239,220", "240,240", "500,240"})
+    void pointsRangeStart(int points, int rangeStart) {
+        assertThat(ForecastReviewQueryService.rangeStart(points)).isEqualTo(rangeStart);
+    }
+
+    @Test
+    void returnsAllReviewsMostRecentFirst() {
+        Page<ForecastReview> page = new PageImpl<>(List.of());
+        when(repository.findAll(ORDERED_PAGE)).thenReturn(page);
+
+        assertThat(service.getReviews(null, null, PageRequest.of(1, 10, Sort.by("team")))).isSameAs(page);
+    }
+
+    @Test
+    void filtersReviewsByLeague() {
+        Page<ForecastReview> page = new PageImpl<>(List.of());
+        when(repository.findByIdLeagueId(144, ORDERED_PAGE)).thenReturn(page);
+
+        assertThat(service.getReviews(144, null, PageRequest.of(1, 10))).isSameAs(page);
+    }
+
+    @Test
+    void filtersReviewsByOutcome() {
+        Page<ForecastReview> page = new PageImpl<>(List.of());
+        when(repository.findByOutcome(MatchOutcome.LOSS, ORDERED_PAGE)).thenReturn(page);
+
+        assertThat(service.getReviews(null, MatchOutcome.LOSS, PageRequest.of(1, 10))).isSameAs(page);
+    }
+
+    @Test
+    void filtersReviewsByLeagueAndOutcome() {
+        Page<ForecastReview> page = new PageImpl<>(List.of());
+        when(repository.findByIdLeagueIdAndOutcome(144, MatchOutcome.WIN, ORDERED_PAGE)).thenReturn(page);
+
+        assertThat(service.getReviews(144, MatchOutcome.WIN, PageRequest.of(1, 10))).isSameAs(page);
+    }
+
+    @Test
+    void returnsTheMostRecentReviewedRoundOfEveryLeague() {
+        roundsWithReviews(
+                inRound(144, 2026, 14, "Gent", 170, MatchOutcome.WIN),
+                inRound(144, 2026, 14, "Brugge", 200, MatchOutcome.LOSS),
+                inRound(144, 2026, 13, "Genk", 180, MatchOutcome.WIN),
+                inRound(78, 2026, 13, "Bayern", 220, MatchOutcome.DRAW),
+                inRound(78, 2026, 11, "Dortmund", 190, MatchOutcome.WIN));
+
+        RoundReviews latest = service.getRoundReviews(0);
+
+        assertThat(latest.back()).isZero();
+        assertThat(latest.hasOlder()).isTrue();
+        assertThat(latest.leagues()).extracting(RoundReviews.LeagueRound::leagueId, RoundReviews.LeagueRound::round)
+                .containsExactly(tuple(78, 13), tuple(144, 14));
+        RoundReviews.LeagueRound jupiler = latest.leagues().get(1);
+        assertThat(jupiler.leagueName()).isEqualTo("Jupiler Pro League");
+        assertThat(jupiler.season()).isEqualTo(2026);
+        assertThat(jupiler.reviews()).extracting(ForecastReview::team).containsExactly("Brugge", "Gent");
+        assertThat(jupiler.counts()).isEqualTo(new OutcomeCounts(2, 2, 1, 0, 1, 0, new BigDecimal("50.0")));
+    }
+
+    @Test
+    void stepsBackOneReviewedRoundPerLeagueSkippingRoundsWithoutReviews() {
+        roundsWithReviews(
+                inRound(144, 2026, 14, "Gent", 170, MatchOutcome.WIN),
+                inRound(144, 2026, 13, "Genk", 180, MatchOutcome.WIN),
+                inRound(78, 2026, 13, "Bayern", 220, MatchOutcome.DRAW),
+                inRound(78, 2026, 11, "Dortmund", 190, MatchOutcome.WIN),
+                inRound(78, 2026, 9, "Leipzig", 175, MatchOutcome.LOSS));
+
+        RoundReviews oneBack = service.getRoundReviews(1);
+
+        assertThat(oneBack.leagues()).extracting(RoundReviews.LeagueRound::leagueId, RoundReviews.LeagueRound::round)
+                .containsExactly(tuple(78, 11), tuple(144, 13));
+        assertThat(oneBack.hasOlder()).isTrue();
+
+        RoundReviews twoBack = service.getRoundReviews(2);
+
+        assertThat(twoBack.leagues()).extracting(RoundReviews.LeagueRound::leagueId, RoundReviews.LeagueRound::round)
+                .containsExactly(tuple(78, 9));
+        assertThat(twoBack.hasOlder()).isFalse();
+    }
+
+    @Test
+    void stepsBackIntoThePreviousSeason() {
+        roundsWithReviews(
+                inRound(144, 2026, 2, "Gent", 170, MatchOutcome.WIN),
+                inRound(144, 2025, 30, "Genk", 180, MatchOutcome.LOSS));
+
+        assertThat(service.getRoundReviews(1).leagues())
+                .extracting(RoundReviews.LeagueRound::season, RoundReviews.LeagueRound::round)
+                .containsExactly(tuple(2025, 30));
+    }
+
+    @Test
+    void returnsNoLeaguesWhenSteppingBackPastAllReviewedRounds() {
+        roundsWithReviews(inRound(144, 2026, 14, "Gent", 170, MatchOutcome.WIN));
+
+        RoundReviews tooFarBack = service.getRoundReviews(1);
+
+        assertThat(tooFarBack.leagues()).isEmpty();
+        assertThat(tooFarBack.hasOlder()).isFalse();
+        verify(repository).findByRounds(List.of());
+    }
+
+    private void roundsWithReviews(ForecastReview... reviews) {
+        List<ForecastReview> all = List.of(reviews);
+        when(repository.findReviewedRounds()).thenReturn(all.stream().map(ReviewedRound::of).distinct().toList());
+        when(repository.findByRounds(anyCollection())).thenAnswer(invocation -> {
+            Collection<ReviewedRound> rounds = invocation.getArgument(0);
+            return all.stream().filter(review -> rounds.contains(ReviewedRound.of(review))).toList();
+        });
+    }
+
+    private static String leagueName(int leagueId) {
+        return leagueId == 78 ? "Bundesliga" : "Jupiler Pro League";
+    }
+
+    private static ForecastReview inRound(int leagueId, int season, int round, String team, int points,
+                                          MatchOutcome outcome) {
+        boolean played = outcome != MatchOutcome.NOT_PLAYED;
+        return new ForecastReview(new ForecastReviewId(leagueId, season, round, team), leagueName(leagueId), "BE",
+                round, LocalDate.of(season, 12, 13), team, "Opponent", true, 1, 10, points,
+                played ? 1 : null, played ? 0 : null, outcome, played ? outcome == MatchOutcome.WIN : null,
+                Instant.parse("2026-12-19T06:00:00Z"));
+    }
+
+    private static ForecastReview review(int leagueId, String leagueName, String countryCode, int points,
+                                         MatchOutcome outcome) {
+        return review(leagueId, leagueName, countryCode, points, outcome, LocalDate.of(2026, 12, 13));
+    }
+
+    private static ForecastReview review(int leagueId, String leagueName, String countryCode, int points,
+                                         MatchOutcome outcome, LocalDate matchDate) {
+        boolean played = outcome != MatchOutcome.NOT_PLAYED;
+        return new ForecastReview(new ForecastReviewId(leagueId, 2026, 11, "Team " + points), leagueName, countryCode,
+                1000 + points, matchDate, "Team " + points, "Opponent", true, 1, 10, points,
+                played ? 1 : null, played ? 0 : null, outcome, played ? outcome == MatchOutcome.WIN : null,
+                Instant.parse("2026-12-19T06:00:00Z"));
+    }
+}
