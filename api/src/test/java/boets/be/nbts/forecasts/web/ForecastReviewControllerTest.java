@@ -8,6 +8,7 @@ import boets.be.nbts.forecasts.review.ForecastReviewSummary.LeagueSummary;
 import boets.be.nbts.forecasts.review.ForecastReviewSummary.PointsRangeSummary;
 import boets.be.nbts.forecasts.review.MatchOutcome;
 import boets.be.nbts.forecasts.review.OutcomeCounts;
+import boets.be.nbts.forecasts.review.ReviewFilter;
 import boets.be.nbts.forecasts.review.RoundReviews;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,7 +41,7 @@ class ForecastReviewControllerTest {
         ForecastReview review = new ForecastReview(new ForecastReviewId(144, 2026, 11, "Gent"), "Jupiler Pro League",
                 "BE", 501, LocalDate.of(2026, 12, 13), "Gent", "Kortrijk", true, 2, 15, 180, 3, 1, MatchOutcome.WIN,
                 true, Instant.parse("2026-12-19T06:00:00Z"));
-        when(forecastReviewQueryService.getReviews(null, null, PageRequest.of(1, 5)))
+        when(forecastReviewQueryService.getReviews(ReviewFilter.ALL, PageRequest.of(1, 5)))
                 .thenReturn(new PageImpl<>(List.of(review), PageRequest.of(1, 5), 6));
 
         restTestClient.get().uri("/api/forecasts/reviews?page=1&size=5")
@@ -66,11 +67,11 @@ class ForecastReviewControllerTest {
     }
 
     @Test
-    void passesLeagueAndOutcomeFiltersAndClampsThePageSize() {
-        when(forecastReviewQueryService.getReviews(144, MatchOutcome.DRAW, PageRequest.of(0, 100)))
+    void passesLeagueOutcomeAndPointsFiltersAndClampsThePageSize() {
+        when(forecastReviewQueryService.getReviews(new ReviewFilter(144, MatchOutcome.DRAW, 180), PageRequest.of(0, 100)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 100), 0));
 
-        restTestClient.get().uri("/api/forecasts/reviews?page=-1&size=500&leagueId=144&outcome=DRAW")
+        restTestClient.get().uri("/api/forecasts/reviews?page=-1&size=500&leagueId=144&outcome=DRAW&minPoints=180")
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -87,7 +88,7 @@ class ForecastReviewControllerTest {
     @Test
     void returnsTheSummary() {
         OutcomeCounts counts = new OutcomeCounts(4, 3, 2, 1, 0, 1, new BigDecimal("66.7"));
-        when(forecastReviewQueryService.getSummary()).thenReturn(new ForecastReviewSummary(counts,
+        when(forecastReviewQueryService.getSummary(null)).thenReturn(new ForecastReviewSummary(counts,
                 List.of(new LeagueSummary(144, "Jupiler Pro League", "BE", counts)),
                 List.of(new PointsRangeSummary(240, null, counts))));
 
@@ -135,5 +136,17 @@ class ForecastReviewControllerTest {
                 .expectStatus().isOk().expectBody().jsonPath("$.back").isEqualTo(0);
         restTestClient.get().uri("/api/forecasts/reviews/rounds?back=-2").exchange()
                 .expectStatus().isOk().expectBody().jsonPath("$.back").isEqualTo(0);
+    }
+
+    @Test
+    void returnsTheSummaryOfTheForecastsWithAtLeastTheMinimumPoints() {
+        OutcomeCounts counts = new OutcomeCounts(1, 1, 1, 0, 0, 0, new BigDecimal("100.0"));
+        when(forecastReviewQueryService.getSummary(200)).thenReturn(new ForecastReviewSummary(counts, List.of(), List.of()));
+
+        restTestClient.get().uri("/api/forecasts/reviews/summary?minPoints=200")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.total.wins").isEqualTo(1);
     }
 }

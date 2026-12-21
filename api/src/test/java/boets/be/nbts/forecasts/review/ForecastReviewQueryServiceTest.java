@@ -39,7 +39,7 @@ class ForecastReviewQueryServiceTest {
                 review(113, "Allsvenskan", "SE", 200, MatchOutcome.LOSS),
                 review(113, "Allsvenskan", "SE", 260, MatchOutcome.NOT_PLAYED)));
 
-        ForecastReviewSummary summary = service.getSummary();
+        ForecastReviewSummary summary = service.getSummary(null);
 
         assertThat(summary.total()).isEqualTo(new OutcomeCounts(5, 4, 2, 1, 1, 1, new BigDecimal("50.0")));
         assertThat(summary.perLeague()).containsExactly(
@@ -57,7 +57,7 @@ class ForecastReviewQueryServiceTest {
     void summaryOfNoReviewsHasNoSuccessRate() {
         when(repository.findAll()).thenReturn(List.of());
 
-        ForecastReviewSummary summary = service.getSummary();
+        ForecastReviewSummary summary = service.getSummary(null);
 
         assertThat(summary.total()).isEqualTo(new OutcomeCounts(0, 0, 0, 0, 0, 0, null));
         assertThat(summary.perLeague()).isEmpty();
@@ -70,7 +70,7 @@ class ForecastReviewQueryServiceTest {
                 review(144, "Jupiler Pro League", "BE", 170, MatchOutcome.WIN, LocalDate.of(2026, 12, 13)),
                 review(144, "First Division A", "BE", 170, MatchOutcome.WIN, LocalDate.of(2025, 12, 13))));
 
-        assertThat(service.getSummary().perLeague()).extracting(LeagueSummary::leagueName)
+        assertThat(service.getSummary(null).perLeague()).extracting(LeagueSummary::leagueName)
                 .containsExactly("Jupiler Pro League");
     }
 
@@ -81,35 +81,27 @@ class ForecastReviewQueryServiceTest {
     }
 
     @Test
-    void returnsAllReviewsMostRecentFirst() {
+    void returnsTheFilteredReviewsMostRecentFirst() {
         Page<ForecastReview> page = new PageImpl<>(List.of());
-        when(repository.findAll(ORDERED_PAGE)).thenReturn(page);
+        ReviewFilter filter = new ReviewFilter(144, MatchOutcome.WIN, 180);
+        when(repository.findReviews(filter, ORDERED_PAGE)).thenReturn(page);
 
-        assertThat(service.getReviews(null, null, PageRequest.of(1, 10, Sort.by("team")))).isSameAs(page);
+        assertThat(service.getReviews(filter, PageRequest.of(1, 10, Sort.by("team")))).isSameAs(page);
     }
 
     @Test
-    void filtersReviewsByLeague() {
-        Page<ForecastReview> page = new PageImpl<>(List.of());
-        when(repository.findByIdLeagueId(144, ORDERED_PAGE)).thenReturn(page);
+    void summarisesOnlyTheReviewsOfForecastsWithAtLeastTheMinimumPoints() {
+        when(repository.findAll()).thenReturn(List.of(
+                review(144, "Jupiler Pro League", "BE", 165, MatchOutcome.WIN),
+                review(144, "Jupiler Pro League", "BE", 179, MatchOutcome.DRAW),
+                review(144, "Jupiler Pro League", "BE", 180, MatchOutcome.WIN),
+                review(113, "Allsvenskan", "SE", 175, MatchOutcome.LOSS)));
 
-        assertThat(service.getReviews(144, null, PageRequest.of(1, 10))).isSameAs(page);
-    }
+        ForecastReviewSummary summary = service.getSummary(180);
 
-    @Test
-    void filtersReviewsByOutcome() {
-        Page<ForecastReview> page = new PageImpl<>(List.of());
-        when(repository.findByOutcome(MatchOutcome.LOSS, ORDERED_PAGE)).thenReturn(page);
-
-        assertThat(service.getReviews(null, MatchOutcome.LOSS, PageRequest.of(1, 10))).isSameAs(page);
-    }
-
-    @Test
-    void filtersReviewsByLeagueAndOutcome() {
-        Page<ForecastReview> page = new PageImpl<>(List.of());
-        when(repository.findByIdLeagueIdAndOutcome(144, MatchOutcome.WIN, ORDERED_PAGE)).thenReturn(page);
-
-        assertThat(service.getReviews(144, MatchOutcome.WIN, PageRequest.of(1, 10))).isSameAs(page);
+        assertThat(summary.total()).isEqualTo(new OutcomeCounts(1, 1, 1, 0, 0, 0, new BigDecimal("100.0")));
+        assertThat(summary.perLeague()).extracting(LeagueSummary::leagueId).containsExactly(144);
+        assertThat(summary.perPointsRange()).extracting(PointsRangeSummary::minPoints).containsExactly(180);
     }
 
     @Test

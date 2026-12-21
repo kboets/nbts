@@ -1,10 +1,13 @@
 package boets.be.nbts.forecasts.review;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.support.PageableExecutionUtils;
 
 import java.util.Collection;
 import java.util.List;
@@ -20,6 +23,24 @@ class ForecastReviewRepositoryCustomImpl implements ForecastReviewRepositoryCust
     private static final String ROUND = "_id.round";
 
     private final MongoTemplate mongoTemplate;
+
+    @Override
+    public Page<ForecastReview> findReviews(ReviewFilter filter, Pageable pageable) {
+        Criteria criteria = new Criteria();
+        if (filter.leagueId() != null) {
+            criteria = criteria.and(LEAGUE_ID).is(filter.leagueId());
+        }
+        if (filter.outcome() != null) {
+            criteria = criteria.and("outcome").is(filter.outcome());
+        }
+        if (filter.minPoints() != null) {
+            criteria = criteria.and("forecastPoints").gte(filter.minPoints());
+        }
+        Query query = new Query(criteria);
+        List<ForecastReview> reviews = mongoTemplate.find(Query.of(query).with(pageable), ForecastReview.class);
+        return PageableExecutionUtils.getPage(reviews, pageable,
+                () -> mongoTemplate.count(query, ForecastReview.class));
+    }
 
     @Override
     public List<ReviewedRound> findReviewedRounds() {

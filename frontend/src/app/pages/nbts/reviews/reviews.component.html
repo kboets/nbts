@@ -1,4 +1,16 @@
 <div class="card">
-    <div class="font-semibold text-xl mb-4">Review</div>
-    <p>Hoe de voorspellingen met minstens 160 punten uitdraaiden.</p>
+    <p-tabs value="rounds">
+        <p-tablist>
+            <p-tab value="rounds">Per ronde</p-tab>
+            <p-tab value="leagues">Per competitie</p-tab>
+        </p-tablist>
+        <p-tabpanels>
+            <p-tabpanel value="rounds">
+                <app-review-rounds />
+            </p-tabpanel>
+            <p-tabpanel value="leagues">
+                <app-review-leagues />
+            </p-tabpanel>
+        </p-tabpanels>
+    </p-tabs>
 </div>

@@ -3,6 +3,7 @@ package boets.be.nbts.forecasts.web;
 import boets.be.nbts.forecasts.review.ForecastReviewQueryService;
 import boets.be.nbts.forecasts.review.ForecastReviewSummary;
 import boets.be.nbts.forecasts.review.MatchOutcome;
+import boets.be.nbts.forecasts.review.ReviewFilter;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -27,18 +28,21 @@ public class ForecastReviewController {
     /**
      * The reviews, most recent matches first.
      * The optional {@code leagueId} keeps only the reviews of that league (all seasons), the optional {@code outcome}
-     * (WIN, DRAW, LOSS or NOT_PLAYED) only the reviews with that outcome.
+     * (WIN, DRAW, LOSS or NOT_PLAYED) only the reviews with that outcome, the optional {@code minPoints} only the
+     * reviews of forecasts with at least that many points.
      */
     @GetMapping
     public ResponseEntity<PagedModel<ForecastReviewResponse>> getReviews(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) Integer leagueId,
-            @RequestParam(required = false) MatchOutcome outcome) {
-        log.debug("Getting forecast reviews, page: {}, size: {}, leagueId: {}, outcome: {}", page, size, leagueId, outcome);
+            @RequestParam(required = false) MatchOutcome outcome,
+            @RequestParam(required = false) Integer minPoints) {
+        log.debug("Getting forecast reviews, page: {}, size: {}, leagueId: {}, outcome: {}, minPoints: {}", page, size,
+                leagueId, outcome, minPoints);
         PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100));
         return ResponseEntity.ok(new PagedModel<>(forecastReviewQueryService
-                .getReviews(leagueId, outcome, pageRequest).map(ForecastReviewResponse::of)));
+                .getReviews(new ReviewFilter(leagueId, outcome, minPoints), pageRequest).map(ForecastReviewResponse::of)));
     }
 
     /**
@@ -54,10 +58,11 @@ public class ForecastReviewController {
 
     /**
      * How the reviewed forecasts turned out: the success rate in total, per league and per range of forecast points.
+     * The optional {@code minPoints} counts only the reviews of forecasts with at least that many points.
      */
     @GetMapping("/summary")
-    public ResponseEntity<ForecastReviewSummary> getSummary() {
-        log.debug("Getting forecast review summary");
-        return ResponseEntity.ok(forecastReviewQueryService.getSummary());
+    public ResponseEntity<ForecastReviewSummary> getSummary(@RequestParam(required = false) Integer minPoints) {
+        log.debug("Getting forecast review summary, minPoints: {}", minPoints);
+        return ResponseEntity.ok(forecastReviewQueryService.getSummary(minPoints));
     }
 }

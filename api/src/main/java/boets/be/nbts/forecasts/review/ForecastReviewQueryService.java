@@ -35,29 +35,22 @@ public class ForecastReviewQueryService {
     private final ForecastReviewRepository forecastReviewRepository;
 
     /**
-     * The reviews, most recent matches first, optionally only those of one league and/or with one outcome.
+     * The reviews that match the filter, most recent matches first.
      * The sort of the given page request is replaced by {@link #REVIEW_ORDER}.
      */
-    public Page<ForecastReview> getReviews(Integer leagueId, MatchOutcome outcome, Pageable pageable) {
-        Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), REVIEW_ORDER);
-        if (leagueId != null && outcome != null) {
-            return forecastReviewRepository.findByIdLeagueIdAndOutcome(leagueId, outcome, ordered);
-        }
-        if (leagueId != null) {
-            return forecastReviewRepository.findByIdLeagueId(leagueId, ordered);
-        }
-        if (outcome != null) {
-            return forecastReviewRepository.findByOutcome(outcome, ordered);
-        }
-        return forecastReviewRepository.findAll(ordered);
+    public Page<ForecastReview> getReviews(ReviewFilter filter, Pageable pageable) {
+        return forecastReviewRepository.findReviews(filter,
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), REVIEW_ORDER));
     }
 
     /**
-     * How all reviewed forecasts turned out. The reviews are counted in memory: there are a few per round of each
-     * league, which stays small.
+     * How the reviewed forecasts turned out: all of them, or only those of forecasts with at least {@code minPoints}
+     * points. The reviews are counted in memory: there are a few per round of each league, which stays small.
      */
-    public ForecastReviewSummary getSummary() {
-        List<ForecastReview> reviews = forecastReviewRepository.findAll();
+    public ForecastReviewSummary getSummary(Integer minPoints) {
+        List<ForecastReview> reviews = forecastReviewRepository.findAll().stream()
+                .filter(review -> minPoints == null || review.forecastPoints() >= minPoints)
+                .toList();
         return new ForecastReviewSummary(OutcomeCounts.of(reviews), perLeague(reviews), perPointsRange(reviews));
     }
 
