@@ -3,12 +3,14 @@ package boets.be.nbts.forecasts.domain.calculator;
 import boets.be.nbts.common.RapidApiGatekeeper;
 import boets.be.nbts.admin.AdminService;
 import boets.be.nbts.admin.domain.models.ApiCounter;
-import boets.be.nbts.datacollector.models.ForecastCollectedEvent;
-import boets.be.nbts.datacollector.models.ForecastRawData;
+import boets.be.nbts.forecasts.ingestion.ForecastRawData;
+import boets.be.nbts.forecasts.domain.ForecastCalculator;
+import boets.be.nbts.forecasts.domain.ForecastEntity;
 import boets.be.nbts.forecasts.domain.ForecastRepository;
 import boets.be.nbts.forecasts.domain.ForecastService;
+import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastDetail;
-import boets.be.nbts.forecasts.eventhandlers.ForecastEventHandler;
+import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import boets.be.nbts.leagues.domain.models.ForecastLeague;
 import boets.be.nbts.results.domain.models.Result;
 import boets.be.nbts.results.domain.models.Standing;
@@ -33,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -73,7 +76,8 @@ class HomeMatchFixtureTest {
                 standing("IF Elfsborg", 8));
         ForecastRawData raw = new ForecastRawData(
                 new ForecastLeague(113, "Allsvenskan", 2026, "SE"), results, standings, 17);
-        CalculationContext context = new ForecastService(mock(ForecastRepository.class)).prepareDataForForecasting(raw).stream()
+        CalculationContext context = new ForecastService(mock(ForecastRepository.class), mock(ForecastCalculator.class))
+                .prepareDataForForecasting(raw).stream()
                 .filter(item -> item.team().equals("Hammarby FF"))
                 .findFirst().orElseThrow();
 
@@ -119,7 +123,11 @@ class HomeMatchFixtureTest {
                 standing("Hammarby FF", 1));
         ForecastRawData raw = new ForecastRawData(
                 new ForecastLeague(113, "Allsvenskan", 2026, "SE"), results, standings, 17);
-        ForecastService service = new ForecastService(mock(ForecastRepository.class));
+        PointsCalculationEngine engine = new PointsCalculationEngine(List.of(
+                new BaseMatchResultRule(), new OpponentRankRule(), new BoosterRule(),
+                new NextMatchRule(), new HtmlDefinerRule()));
+        ForecastRepository repository = mock(ForecastRepository.class);
+        ForecastService service = new ForecastService(repository, new ForecastCalculator(engine));
         CalculationContext context = service.prepareDataForForecasting(raw).stream()
                 .filter(item -> item.team().equals("Kalmar FF"))
                 .findFirst().orElseThrow();
@@ -127,16 +135,13 @@ class HomeMatchFixtureTest {
         assertThat(context.previousResults()).extracting(Result::resultId)
                 .containsExactly(1494221, 1494214, 1494199, 1494233, 1494231, 1494204);
 
-        PointsCalculationEngine engine = new PointsCalculationEngine(List.of(
-                new BaseMatchResultRule(), new OpponentRankRule(), new BoosterRule(),
-                new NextMatchRule(), new HtmlDefinerRule()));
-        new ForecastEventHandler(service, engine).onForecastDataCollected(new ForecastCollectedEvent(List.of(raw)));
+        Forecast forecast = service.createForecast(raw).orElseThrow();
 
-        assertThat(service.getForecasts(113, 17, 2026)).hasSize(1);
-        ForecastDetail detail = service.getForecasts(113, 17, 2026).getFirst().forecastDetails().stream()
+        verify(repository).save(new ForecastEntity(new ForecastRound(17, 113, 2026), List.of(forecast)));
+        ForecastDetail detail = forecast.forecastDetails().stream()
                 .filter(item -> item.team().equals("Kalmar FF"))
                 .findFirst().orElseThrow();
-        ForecastDetail opponent = service.getForecasts(113, 17, 2026).getFirst().forecastDetails().stream()
+        ForecastDetail opponent = forecast.forecastDetails().stream()
                 .filter(item -> item.team().equals("Hammarby FF"))
                 .findFirst().orElseThrow();
         assertThat(detail.calculationHtml())

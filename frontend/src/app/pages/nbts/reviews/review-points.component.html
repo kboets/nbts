@@ -1,0 +1,44 @@
+<div>
+    @if (loading()) {
+        <p>Reviews laden...</p>
+    } @else if (error()) {
+        <p class="text-red-500">{{ error() }}</p>
+    } @else if (rows().length === 0) {
+        <p>Nog geen reviews: een voorspelling wordt gereviewd zodra de wedstrijd gespeeld is.</p>
+    } @else {
+        <p class="text-muted-color mb-4">
+            Hoe vaak een voorspelling won, per aantal punten van de voorspelling (alle competities samen). Het slaagpercentage telt enkel gespeelde wedstrijden.
+        </p>
+        <p-table [value]="rows()" [tableStyle]="{ 'min-width': '40rem' }" size="small">
+            <ng-template #header>
+                <tr>
+                    <th style="width: 8rem">Punten</th>
+                    <th style="width: 6.5rem" class="text-right">Gespeeld</th>
+                    <th style="width: 6.5rem" class="text-right">Gewonnen</th>
+                    <th style="width: 5.5rem" class="text-right">Gelijk</th>
+                    <th style="width: 6.5rem" class="text-right">Verloren</th>
+                    <th>Slaagpercentage</th>
+                </tr>
+            </ng-template>
+            <ng-template #body let-row>
+                <tr [class.font-semibold]="row.total" data-testid="points-row">
+                    <td>{{ row.label }}</td>
+                    <td class="text-right">{{ row.counts.played }}</td>
+                    <td class="text-right">{{ row.counts.wins }}</td>
+                    <td class="text-right">{{ row.counts.draws }}</td>
+                    <td class="text-right">{{ row.counts.losses }}</td>
+                    <td>
+                        @if (row.counts.successRate !== null) {
+                            <div class="flex items-center gap-3">
+                                <p-progressbar [value]="row.counts.successRate" [showValue]="false" styleClass="flex-1" [style]="{ height: '0.6rem' }" />
+                                <span class="w-14 text-right">{{ row.counts.successRate | number: '1.1-1' }}%</span>
+                            </div>
+                        } @else {
+                            <span class="text-muted-color">-</span>
+                        }
+                    </td>
+                </tr>
+            </ng-template>
+        </p-table>
+    }
+</div>

@@ -92,4 +92,39 @@ class StandingServiceTest {
         assertThat(secondCall).isEqualTo(firstCall);
         verify(standingClientService, times(1)).getStandingsByLeagueAndSeason(403, 2026);
     }
+
+    @Test
+    void getStandingsByLeagueSeasonAndRound_shouldFetchAndStoreStandingsForTheGivenRound() {
+        List<Standing> fetchedStandings = List.of(standing(404, 1));
+        when(standingClientService.getStandingsByLeagueAndSeason(404, 2026)).thenReturn(fetchedStandings);
+
+        List<Standing> standings = standingService.getStandingsByLeagueSeasonAndRound(404, 2026, 12);
+
+        assertThat(standings).isEqualTo(fetchedStandings);
+        verify(standingsRepository).save(new StandingsEntity(new LeagueSeasonRoundId(404, 2026, 12), fetchedStandings));
+        verifyNoInteractions(roundClientService);
+    }
+
+    @Test
+    void getStandingsByLeagueSeasonAndRound_shouldUseStoredStandingsOfTheGivenRound() {
+        List<Standing> storedStandings = List.of(standing(405, 1));
+        LeagueSeasonRoundId id = new LeagueSeasonRoundId(405, 2026, 12);
+        when(standingsRepository.findById(id)).thenReturn(Optional.of(new StandingsEntity(id, storedStandings)));
+
+        List<Standing> standings = standingService.getStandingsByLeagueSeasonAndRound(405, 2026, 12);
+
+        assertThat(standings).isEqualTo(storedStandings);
+        verify(standingClientService, never()).getStandingsByLeagueAndSeason(anyInt(), anyInt());
+    }
+
+    @Test
+    void findStoredStandings_shouldReturnStoredStandingsWithoutFetching() {
+        List<Standing> storedStandings = List.of(standing(406, 3));
+        LeagueSeasonRoundId id = new LeagueSeasonRoundId(406, 2026, 11);
+        when(standingsRepository.findById(id)).thenReturn(Optional.of(new StandingsEntity(id, storedStandings)));
+
+        assertThat(standingService.findStoredStandings(406, 2026, 11)).contains(storedStandings);
+        assertThat(standingService.findStoredStandings(406, 2026, 12)).isEmpty();
+        verifyNoInteractions(standingClientService, roundClientService);
+    }
 }

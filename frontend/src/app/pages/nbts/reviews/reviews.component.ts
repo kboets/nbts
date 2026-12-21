@@ -1,0 +1,18 @@
+import { Component } from '@angular/core';
+import { TabsModule } from 'primeng/tabs';
+import { ReviewRoundsComponent } from './review-rounds.component';
+import { ReviewLeaguesComponent } from './review-leagues.component';
+import { ReviewPointsComponent } from './review-points.component';
+
+/**
+ * The reviews of the forecasts: how the forecasts with at least 160 points turned out.
+ * Per round (one round of every league, stepping back in time), per league (all its rounds) or per range of forecast
+ * points (all leagues together).
+ */
+@Component({
+    selector: 'app-reviews',
+    standalone: true,
+    imports: [TabsModule, ReviewRoundsComponent, ReviewLeaguesComponent, ReviewPointsComponent],
+    templateUrl: './reviews.component.html'
+})
+export class ReviewsComponent {}

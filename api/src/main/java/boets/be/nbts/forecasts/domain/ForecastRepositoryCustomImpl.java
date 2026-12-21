@@ -104,6 +104,22 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
         return toPage(pageOps, nextRounds, pageable);
     }
 
+    @Override
+    public List<RoundForecastDetail> findForecastDetailsWithMinPoints(int minPoints) {
+        Aggregation aggregation = Aggregation.newAggregation(
+                unwind("forecasts"),
+                unwind(DETAIL),
+                match(Criteria.where(TOTAL_POINTS).gte(minPoints)),
+                project()
+                        .and("_id").as("forecastRound")
+                        .and("forecasts.leagueName").as("leagueName")
+                        .and("forecasts.countryCode").as("countryCode")
+                        .and(DETAIL).as("forecastDetail")
+                        .andExclude("_id"));
+        return mongoTemplate.aggregate(aggregation, ForecastEntity.class, RoundForecastDetail.class)
+                .getMappedResults();
+    }
+
     /**
      * Run the page pipeline for the content and count the documents produced by the base pipeline for the total.
      */

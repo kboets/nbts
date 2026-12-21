@@ -20,7 +20,7 @@ class RoundService {
      * @return the current round, or 0 when the API knows no current round
      */
     int getCurrentRound(int leagueId, int season) {
-        CurrentRoundId id = CurrentRoundId.of(LocalDate.now(), leagueId);
+        CurrentRoundId id = CurrentRoundId.of(LocalDate.now(), leagueId, season);
         return currentRoundRepository.findById(id)
                 .map(CurrentRoundEntity::round)
                 .orElseGet(() -> {

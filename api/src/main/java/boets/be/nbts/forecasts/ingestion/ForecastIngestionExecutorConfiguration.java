@@ -1,4 +1,4 @@
-package boets.be.nbts.config;
+package boets.be.nbts.forecasts.ingestion;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
