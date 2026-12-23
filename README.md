@@ -32,6 +32,50 @@ at http://localhost:8081 and requires the web credentials above. It is intended
 for private development use, not public deployment. The official Mongo Express
 image is deprecated and no longer maintained.
 
+### Updating to the newest release
+
+```powershell
+.\update.ps1
+```
+
+This backs up both databases to `backups/` (the last 5 are kept), downloads the
+newest `api` and `frontend` images, replaces the containers that changed and
+waits until the app answers. The databases and their data are left alone.
+
+To go back to an older version (Docker Hub keeps the last two):
+
+```powershell
+.\update.ps1 -Version 1.0.0
+```
+
+This lasts until the next update. To stay on a version, set `NBTS_VERSION=1.0.0`
+in `.env`.
+
+An older version runs on the current database. Only when the newer version changed
+the data in a way the older one cannot handle, restore a backup. This replaces the
+current data:
+
+```powershell
+docker compose stop api
+docker compose cp backups/<folder>/postgres.dump db:/tmp/restore.dump
+docker compose exec db sh -c 'pg_restore -U $POSTGRES_USER -d nbts --clean --if-exists /tmp/restore.dump'
+docker compose cp backups/<folder>/mongo.archive.gz mongo:/tmp/restore.gz
+docker compose exec mongo sh -c 'mongorestore -u $MONGO_INITDB_ROOT_USERNAME -p $MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --drop --gzip --archive=/tmp/restore.gz'
+docker compose start api
+```
+
+### Releasing
+
+1. Merge a `feature/` or `bugfix/` pull request into `release`. The version is
+   calculated and a pull request "Release x.y.z" to `main` is opened or updated.
+2. Merge that pull request. The images are built and pushed to Docker Hub.
+3. Run `.\update.ps1`.
+
+Opening the pull request needs *Settings > Actions > General > Allow GitHub
+Actions to create and approve pull requests* in the GitHub repository.
+
+### Local API development
+
 For local API development, start the databases and Mongo Express with
 `docker compose up -d db mongo mongo-express`, then run the API with the
 environment variables from `.env` available to the process. The API connects

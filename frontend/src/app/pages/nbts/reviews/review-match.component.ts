@@ -8,12 +8,12 @@ import { ForecastReview } from '../../shared/models/forecastReview';
     selector: 'app-review-match',
     standalone: true,
     template: `
-        <span [class.font-semibold]="review().home">{{ homeTeam() }}</span>
+        <span [class.font-bold]="review().home">{{ homeTeam() }}</span>
         @if (homeRank() !== null) {
             <span class="text-muted-color"> ({{ homeRank() }})</span>
         }
         <span> - </span>
-        <span [class.font-semibold]="!review().home">{{ awayTeam() }}</span>
+        <span [class.font-bold]="!review().home">{{ awayTeam() }}</span>
         @if (awayRank() !== null) {
             <span class="text-muted-color"> ({{ awayRank() }})</span>
         }

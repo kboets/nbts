@@ -17,3 +17,6 @@ Thumbs.db
 # other
 api/secret.env
 .env
+
+# database backups made by update.ps1
+backups/

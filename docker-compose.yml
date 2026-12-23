@@ -65,7 +65,7 @@ services:
     build:
       context: ./api
       dockerfile: Dockerfile
-    image: kubo1601/nbts-api
+    image: kubo1601/nbts-api:${NBTS_VERSION:-latest}
     env_file:
       - .env
     environment:
@@ -87,13 +87,16 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    image: kubo1601/nbts-frontend
+    image: kubo1601/nbts-frontend:${NBTS_VERSION:-latest}
     ports:
       - "81:80"
     networks:
       - nbts-network
     depends_on:
-      - api
+      api:
+        condition: service_started
+        # nginx looks up the address of the api only when it starts
+        restart: true
     restart: unless-stopped
 
 networks:

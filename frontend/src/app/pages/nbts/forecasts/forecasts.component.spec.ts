@@ -1,200 +1,195 @@
-import {provideZonelessChangeDetection, signal} from '@angular/core';
-import {TestBed} from '@angular/core/testing';
-import {of, throwError} from 'rxjs';
-import {HttpErrorResponse} from '@angular/common/http';
-import {ForecastsComponent} from './forecasts.component';
-import {ForecastService} from '../../service/forecast.service';
-import {LeagueService} from '../../service/league.service';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { By } from '@angular/platform-browser';
+import { of, throwError } from 'rxjs';
+import { ForecastsComponent } from './forecasts.component';
+import { ForecastAllLeaguesComponent } from './forecast-all-leagues.component';
+import { ForecastLeagueComponent } from './forecast-league.component';
+import { ForecastThresholdComponent } from './forecast-threshold.component';
+import { breakdown } from './forecast-table.component';
+import { ForecastService } from '../../service/forecast.service';
+import { LeagueService } from '../../service/league.service';
+import { ForecastDetail } from '../../shared/models/forecastDetail';
 
-describe('ForecastsComponent calculation dialog', () => {
-    it('opens and closes the selected score calculation', async () => {
-        const league = {
-            leagueId: 1, season: '2026', name: 'League', countryCode: 'BE',
-            logo: '', start: new Date(), end: new Date(), current: true
-        };
-        const forecast = {
-            leagueName: 'League', countryCode: 'BE', round: 2,
-            forecastDetails: [
-                {team: 'Team A', opponent: 'Team B', nextMatchHomeTeam: 'Team A',
-                    nextMatchDate: '2026-01-01', totalOwnPoints: 62, totalOpponentPoints: 20,
-                    totalPoints: 42, calculationHtml: '<p>Calculation A</p>'},
-                {team: 'Team B', opponent: 'Team A', nextMatchHomeTeam: 'Team A',
-                    nextMatchDate: '2026-01-01', totalOwnPoints: 20, totalOpponentPoints: 0,
-                    totalPoints: 20, calculationHtml: '<p>Calculation B</p>'},
-                {team: 'Team C', opponent: 'Team D', nextMatchHomeTeam: 'Team C',
-                    nextMatchDate: '2026-01-01', totalPoints: 10},
-                {team: 'Team D', opponent: 'Team C', nextMatchHomeTeam: 'Team C',
-                    nextMatchDate: '2026-01-01', totalOwnPoints: 1, totalOpponentPoints: -5, totalPoints: 6}
-            ]
-        };
+describe('ForecastsComponent', () => {
+    const league = (leagueId: number, name: string) => ({
+        leagueId, season: '2026', name, countryCode: 'BE', logo: '', start: new Date(), end: new Date(), current: true
+    });
+    const detail = (team: string, totalPoints: number, extra: Partial<ForecastDetail> = {}): ForecastDetail => ({
+        team, opponent: 'Opponent', nextMatchHomeTeam: team, nextMatchDate: '2026-01-02', totalPoints, ...extra
+    });
+    const forecast = (details: ForecastDetail[]) => ({ leagueName: 'League', countryCode: 'BE', round: 7, forecastDetails: details });
+
+    async function render(leagues: object[], forecastService: object) {
         await TestBed.configureTestingModule({
             imports: [ForecastsComponent],
             providers: [
                 provideZonelessChangeDetection(),
-                {provide: LeagueService, useValue: {getCurrentLeagues: () => of([league])}},
-                {provide: ForecastService, useValue: {
-                    forecasts: signal([]), forecastsError: signal(undefined),
-                    getCurrentRound: () => of(1), getForecasts: () => of([forecast]),
-                    selectLeagueForForecast: () => {}, selectRoundForForecast: () => {},
-                    selectSeasonForForecast: () => {}
-                }}
+                { provide: LeagueService, useValue: { getCurrentLeagues: () => of(leagues) } },
+                { provide: ForecastService, useValue: { getCurrentRound: () => of(7), getForecasts: () => of([]), ...forecastService } }
             ]
         }).compileComponents();
         const fixture = TestBed.createComponent(ForecastsComponent);
-        fixture.detectChanges();
         await fixture.whenStable();
-        fixture.detectChanges();
-        // leagues start collapsed: open them to see the forecasts
-        fixture.componentInstance.toggleAllForecasts();
-        fixture.detectChanges();
-        await fixture.whenStable();
+        return fixture;
+    }
 
-        const buttons = fixture.nativeElement.querySelectorAll('button[aria-label^="Toon scoreberekening"]') as NodeListOf<HTMLButtonElement>;
-        expect(buttons.length).toBe(2);
-        expect(buttons[0].closest('td')?.textContent).toContain('42');
-        expect(buttons[1].closest('td')?.textContent).toContain('20');
-        expect(buttons[0].closest('td')?.querySelector('div')?.textContent?.trim()).toBe('(62 - 20)');
-        expect(buttons[1].closest('td')?.querySelector('div')?.textContent?.trim()).toBe('(20 - 0)');
-        const teamCRow = Array.from(fixture.nativeElement.querySelectorAll('tr') as NodeListOf<HTMLTableRowElement>)
-            .find(row => row.textContent?.includes('Team C'));
-        expect(teamCRow?.lastElementChild?.textContent?.trim()).toBe('10');
-        const teamDRow = Array.from(fixture.nativeElement.querySelectorAll('tr') as NodeListOf<HTMLTableRowElement>)
-            .find(row => row.textContent?.includes('Team D') && row.cells[1]?.textContent?.trim() === 'Team D');
-        expect(teamDRow?.lastElementChild?.textContent).toContain('6');
-        expect(teamDRow?.lastElementChild?.querySelector('div')?.textContent?.trim()).toBe('(1 + 5)');
-        expect(fixture.nativeElement.textContent).not.toContain('Calculation A');
+    const element = (fixture: ComponentFixture<ForecastsComponent>, type: any) => fixture.debugElement.query(By.directive(type)).nativeElement as HTMLElement;
+    const allTab = (fixture: ComponentFixture<ForecastsComponent>) => element(fixture, ForecastAllLeaguesComponent);
+    const leagueTab = (fixture: ComponentFixture<ForecastsComponent>) => element(fixture, ForecastLeagueComponent);
+    const thresholdButton = (parent: Element) => parent.querySelector('app-forecast-threshold p-button button') as HTMLButtonElement;
+    const rows = (parent: Element) =>
+        Array.from(parent.querySelectorAll('tbody tr')).map((row) => Array.from(row.querySelectorAll('td')).map((cell) => cell.textContent!.replace(/\s+/g, ' ').trim()));
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('shows a table per league with all its forecasts when asked for all, highest points first', async () => {
+        const getForecasts = jasmine.createSpy('getForecasts').and.callFake((leagueId: number) =>
+            of([forecast(leagueId === 1
+                ? [detail('Low', -20), detail('High', 170, { nextMatchHomeTeam: 'Opponent', totalOwnPoints: 190, totalOpponentPoints: 20 })]
+                : [detail('Ajax', 90)])])
+        );
+        const fixture = await render([league(1, 'Jupiler Pro League'), league(2, 'Eredivisie')], { getForecasts });
+
+        const tabs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]')).map((tab) => tab.textContent!.trim());
+        expect(tabs).toEqual(['Alle competities', 'Per competitie']);
+        thresholdButton(allTab(fixture)).click();
+        await fixture.whenStable();
+        const sections = allTab(fixture).querySelectorAll('[data-testid="league"]');
+        expect(sections.length).toBe(2);
+        // ordered by name
+        expect(sections[0].textContent).toContain('Eredivisie');
+        expect(sections[1].textContent!.replace(/\s+/g, ' ')).toContain('Jupiler Pro League (BE) · ronde 7 · seizoen 2026');
+        expect(rows(sections[1])).toEqual([
+            ['02/01/2026', 'Opponent - High', '190 - 20', '170'],
+            ['02/01/2026', 'Low - Opponent', '', '-20']
+        ]);
+        expect(sections[1].querySelector('tbody .font-bold')!.textContent).toBe('High');
+        // both tabs share the loaded forecasts
+        expect(getForecasts).toHaveBeenCalledTimes(2);
+        expect(getForecasts).toHaveBeenCalledWith(1, 7, 2026);
+    });
+
+    it('shows one league from 160 points, and from another threshold or for another league when chosen', async () => {
+        const fixture = await render([league(1, 'A League'), league(2, 'B League')], {
+            getForecasts: (leagueId: number) => of([forecast(leagueId === 1 ? [detail('A200', 200), detail('A160', 160), detail('A159', 159)] : [detail('B100', 100)])])
+        });
+        const component = fixture.debugElement.query(By.directive(ForecastLeagueComponent)).componentInstance as ForecastLeagueComponent;
+        const teams = () => rows(leagueTab(fixture)).map((cells) => cells[1]);
+
+        expect(teams()).toEqual(['A200 - Opponent', 'A160 - Opponent']);
+        expect(leagueTab(fixture).querySelector('[data-testid="league-totals"]')!.textContent).toBe('Ronde 7 · 2 van 3 voorspellingen');
+
+        component.threshold.set(200);
+        await fixture.whenStable();
+        expect(teams()).toEqual(['A200 - Opponent']);
+
+        component.selectedLeagueId.set(2);
+        await fixture.whenStable();
+        expect(leagueTab(fixture).textContent).toContain('Geen voorspellingen met minstens 200 punten voor deze ronde.');
+
+        component.threshold.set(100);
+        await fixture.whenStable();
+        expect(teams()).toEqual(['B100 - Opponent']);
+
+        thresholdButton(leagueTab(fixture)).click();
+        component.selectedLeagueId.set(1);
+        await fixture.whenStable();
+        expect(teams()).toEqual(['A200 - Opponent', 'A160 - Opponent', 'A159 - Opponent']);
+    });
+
+    it('shows all leagues from 160 points, from another threshold, or everything and back', async () => {
+        const fixture = await render([league(1, 'A League'), league(2, 'B League')], {
+            getForecasts: (leagueId: number) => of([forecast(leagueId === 1 ? [detail('A200', 200), detail('A160', 160), detail('A159', 159)] : [detail('B100', 100)])])
+        });
+        const tab = allTab(fixture);
+        const threshold = fixture.debugElement.query(By.directive(ForecastAllLeaguesComponent)).query(By.directive(ForecastThresholdComponent)).componentInstance as ForecastThresholdComponent;
+        const teams = () => rows(tab).map((cells) => cells[1].replace(' - Opponent', ''));
+        const totals = () => tab.querySelector('[data-testid="totals"]')!.textContent;
+
+        expect(teams()).toEqual(['A200', 'A160']);
+        expect(totals()).toBe('2 van 4 voorspellingen');
+        // a league without such a forecast stays visible
+        expect(tab.textContent).toContain('B League');
+        expect(tab.textContent).toContain('Geen voorspellingen met minstens 160 punten voor deze ronde.');
+
+        threshold.choose(200);
+        await fixture.whenStable();
+        expect(teams()).toEqual(['A200']);
+
+        expect(thresholdButton(tab).textContent).toContain('Toon alles');
+        thresholdButton(tab).click();
+        await fixture.whenStable();
+        expect(teams()).toEqual(['A200', 'A160', 'A159', 'B100']);
+        expect(totals()).toBe('4 van 4 voorspellingen');
+
+        // back to the last chosen threshold
+        expect(thresholdButton(tab).textContent).toContain('Toon vanaf 200');
+        thresholdButton(tab).click();
+        await fixture.whenStable();
+        expect(teams()).toEqual(['A200']);
+        // the other tab keeps its own threshold
+        expect(rows(leagueTab(fixture)).length).toBe(2);
+    });
+
+    it('opens and closes the score calculation of a forecast', async () => {
+        const fixture = await render([league(1, 'League')], {
+            getForecasts: () => of([forecast([detail('Team A', 242, { calculationHtml: '<p>Calculation A</p>' }), detail('Team B', 20)])])
+        });
+        // only the forecast that has a calculation gets a question mark
+        const buttons = allTab(fixture).querySelectorAll<HTMLButtonElement>('button[aria-label^="Toon scoreberekening"]');
+        expect(buttons.length).toBe(1);
 
         buttons[0].click();
         await fixture.whenStable();
-        expect(document.querySelector('.forecast-calculation')?.textContent).toContain('Calculation A');
-        expect(document.querySelectorAll('.forecast-calculation').length).toBe(1);
         const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
         expect(dialog.textContent).toContain('Scoreberekening Team A');
-        const close = dialog.querySelector('button[aria-label="Sluiten"]') as HTMLButtonElement;
-        expect(close).not.toBeNull();
-        close.click();
+        expect(dialog.querySelector('.forecast-calculation')!.textContent).toBe('Calculation A');
+
+        (dialog.querySelector('button[aria-label="Sluiten"]') as HTMLButtonElement).click();
         await fixture.whenStable();
-        expect(fixture.componentInstance.calculationVisible).toBeFalse();
-
-        buttons[1].click();
-        await fixture.whenStable();
-        expect(document.querySelector('.forecast-calculation')?.textContent).toContain('Calculation B');
-        expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Scoreberekening Team B');
-        expect(fixture.componentInstance.calculationVisible).toBeTrue();
-        fixture.destroy();
-    });
-});
-
-describe('ForecastsComponent without forecasts', () => {
-    const league = (leagueId: number, name: string) => ({
-        leagueId, season: '2026', name, countryCode: 'BE',
-        logo: '', start: new Date(), end: new Date(), current: true
-    });
-
-    /** Renders the page with all leagues expanded, so their messages are shown. */
-    async function render(leagues: object[], forecastService: object) {
-        const fixture = await renderCollapsed(leagues, forecastService);
-        fixture.componentInstance.toggleAllForecasts();
-        fixture.detectChanges();
-        await fixture.whenStable();
-        return fixture;
-    }
-
-    async function renderCollapsed(leagues: object[], forecastService: object) {
-        await TestBed.configureTestingModule({
-            imports: [ForecastsComponent],
-            providers: [
-                provideZonelessChangeDetection(),
-                {provide: LeagueService, useValue: {getCurrentLeagues: () => of(leagues)}},
-                {provide: ForecastService, useValue: {
-                    forecasts: signal([]), forecastsError: signal(undefined),
-                    selectLeagueForForecast: () => {}, selectRoundForForecast: () => {},
-                    selectSeasonForForecast: () => {}, ...forecastService
-                }}
-            ]
-        }).compileComponents();
-        const fixture = TestBed.createComponent(ForecastsComponent);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
-        return fixture;
-    }
-
-    it('opens with only the leagues, and expands and collapses them with the button', async () => {
-        const forecast = {leagueName: 'League', countryCode: 'BE', round: 2, forecastDetails: [
-            {team: 'Team A', opponent: 'Team B', nextMatchHomeTeam: 'Team A', nextMatchDate: '2026-01-01', totalPoints: 42}
-        ]};
-        const fixture = await renderCollapsed([league(1, 'League')], {
-            getCurrentRound: () => of(2), getForecasts: () => of([forecast])
-        });
-        const button = () => fixture.nativeElement.querySelector('p-button button') as HTMLButtonElement;
-
-        expect(fixture.nativeElement.textContent).toContain('League');
-        expect(fixture.nativeElement.textContent).not.toContain('Team A');
-        expect(button().textContent).toContain('Alles uitklappen');
-
-        button().click();
-        fixture.detectChanges();
-        await fixture.whenStable();
-        expect(fixture.nativeElement.textContent).toContain('Team A');
-        expect(button().textContent).toContain('Alles inklappen');
-
-        button().click();
-        fixture.detectChanges();
-        await fixture.whenStable();
-        expect(fixture.nativeElement.textContent).not.toContain('Team A');
-        expect(button().textContent).toContain('Alles uitklappen');
-        fixture.destroy();
+        expect(fixture.componentInstance.calculationVisible()).toBeFalse();
     });
 
     it('keeps a league whose forecast is not calculated yet and says so', async () => {
-        const fixture = await render([league(1, 'League')], {
-            getCurrentRound: () => of(7), getForecasts: () => of([])
-        });
+        const fixture = await render([league(1, 'League')], {});
 
-        const text = fixture.nativeElement.textContent as string;
-        expect(text).toContain('League');
-        expect(text).toContain('Ronde 7');
-        expect(text).toContain('Nog geen voorspellingen beschikbaar voor ronde 7.');
-        expect(text).toContain('Alles inklappen');
-        fixture.destroy();
+        for (const tab of [allTab(fixture), leagueTab(fixture)]) {
+            expect(tab.textContent).toContain('League');
+            expect(tab.textContent).toContain('Nog geen voorspellingen beschikbaar voor ronde 7.');
+        }
     });
 
     it('says the current round is not known yet when the API has no current round', async () => {
         const fixture = await render([league(1, 'New League')], {
-            getCurrentRound: () => throwError(() => new HttpErrorResponse({status: 404, statusText: 'Not Found'})),
-            getForecasts: () => of([])
+            getCurrentRound: () => throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' }))
         });
 
-        const text = fixture.nativeElement.textContent as string;
-        expect(text).toContain('New League');
-        expect(text).toContain('Nog geen voorspellingen beschikbaar: de huidige ronde is nog niet gekend.');
-        expect(text).not.toContain('Http failure');
-        fixture.destroy();
+        expect(allTab(fixture).textContent).toContain('Nog geen voorspellingen beschikbaar: de huidige ronde is nog niet gekend.');
+        expect(allTab(fixture).textContent).not.toContain('Http failure');
     });
 
     it('shows a readable error for other failures, next to leagues that do have forecasts', async () => {
-        const forecast = {leagueName: 'League', countryCode: 'BE', round: 2, forecastDetails: [
-            {team: 'Team A', opponent: 'Team B', nextMatchHomeTeam: 'Team A', nextMatchDate: '2026-01-01', totalPoints: 42}
-        ]};
         const fixture = await render([league(1, 'League'), league(2, 'Broken League')], {
-            getCurrentRound: (leagueId: number) => of(2),
-            getForecasts: (leagueId: number) => leagueId === 1
-                ? of([forecast])
-                : throwError(() => new HttpErrorResponse({status: 500, statusText: 'Server Error'}))
+            getForecasts: (leagueId: number) =>
+                leagueId === 1 ? of([forecast([detail('Team A', 242)])]) : throwError(() => new HttpErrorResponse({ status: 500, statusText: 'Server Error' }))
         });
 
-        const text = fixture.nativeElement.textContent as string;
-        expect(text).toContain('Team A');
-        expect(text).toContain('Broken League');
-        expect(text).toContain('Voorspellingen konden niet geladen worden (fout 500)');
-        fixture.destroy();
+        expect(allTab(fixture).textContent).toContain('Team A');
+        expect(allTab(fixture).textContent).toContain('Voorspellingen konden niet geladen worden (fout 500)');
     });
 
     it('says there are no competitions selected', async () => {
-        const fixture = await render([], {getCurrentRound: () => of(1), getForecasts: () => of([])});
+        const fixture = await render([], {});
 
         expect(fixture.nativeElement.textContent).toContain('Er zijn nog geen competities geselecteerd');
-        fixture.destroy();
+    });
+
+    it('shows how the total is built up', () => {
+        expect(breakdown(detail('A', 42, { totalOwnPoints: 62, totalOpponentPoints: 20 }))).toBe('62 - 20');
+        expect(breakdown(detail('A', 6, { totalOwnPoints: 1, totalOpponentPoints: -5 }))).toBe('1 + 5');
+        expect(breakdown(detail('A', 20, { totalOwnPoints: 20, totalOpponentPoints: 0 }))).toBe('20 - 0');
+        expect(breakdown(detail('A', 10))).toBe('');
     });
 });
