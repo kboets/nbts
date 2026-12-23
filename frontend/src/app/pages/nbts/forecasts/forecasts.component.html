@@ -1,87 +1,30 @@
 <div class="card">
-    @if (selectedLeaguesError()) {
-        <p>{{ selectedLeaguesError() }}</p>
-    }
-    @if (treeMapForecastData().length > 0) {
-        <p-button
-            [label]="allForecastsExpanded() ? 'Alles inklappen' : 'Alles uitklappen'"
-            [icon]="allForecastsExpanded() ? 'pi pi-minus' : 'pi pi-plus'"
-            (onClick)="toggleAllForecasts()"
-        />
-        <p-treetable [value]="treeMapForecastData()" [scrollable]="true" [tableStyle]="{ 'min-width': '70rem' }" size="Large">
-            <ng-template #header>
-                <tr>
-                    <th class="px-4 py-4 text-lg">Competitie</th>
-                    <th class="px-4 py-4 text-lg">Team</th>
-                    <th class="px-4 py-4 text-lg">Volgende wedstrijd</th>
-                    <th class="px-4 py-4 text-lg">Datum</th>
-                    <th class="px-4 py-4 text-lg">Totaal</th>
-                </tr>
-            </ng-template>
-            <ng-template #body let-rowNode let-rowData="rowData">
-                @if (rowData.isMessage) {
-                    <tr [ttRow]="rowNode">
-                        <td colspan="5" class="px-4 py-4 text-lg text-muted-color">
-                            <i class="pi pi-info-circle mr-2" aria-hidden="true"></i>{{ rowData.name }}
-                        </td>
-                    </tr>
-                } @else {
-                <tr [ttRow]="rowNode">
-                    <td class="px-4 py-4 text-lg">
-                        @if (rowData.league && rowNode.node?.children?.length) {
-                            <button
-                                type="button"
-                                class="p-treetable-toggler p-link mr-2"
-                                [attr.aria-label]="rowNode.node.expanded ? 'Voorspellingen inklappen' : 'Voorspellingen uitklappen'"
-                                (click)="toggleForecasts(rowNode.node)"
-                            >
-                                <i [class]="rowNode.node.expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" aria-hidden="true"></i>
-                            </button>
-                        }
-                        <span>
-                            {{ rowData.name }}
-                            @if (rowData.league && rowData.round !== null) {
-                                -> <strong>Ronde {{ rowData.round }}</strong>
-                            }
-                        </span>
-                    </td>
-                    <td class="px-4 py-4 text-lg">{{ rowData.team }}</td>
-                    <td class="px-4 py-4 text-lg">
-                        @if (rowData.team) {
-                            @if (rowData.nextMatchHomeTeam === rowData.team) {
-                                <strong>{{ rowData.team }}</strong> - {{ rowData.opponent }}
-                            } @else {
-                                {{ rowData.opponent }} - <strong>{{ rowData.team }}</strong>
-                            }
-                        }
-                    </td>
-                    <td class="px-4 py-4 text-lg">{{ rowData.nextMatchDate | date:'dd/MM/yyyy' }}</td>
-                    <td class="px-4 py-4 text-lg">
-                        @if (rowData.calculationHtml) {
-                            <button
-                                type="button"
-                                class="p-link mr-2"
-                                [attr.aria-label]="'Toon scoreberekening voor ' + rowData.team"
-                                (click)="showCalculation(rowData.team, rowData.calculationHtml)"
-                            >
-                                <i class="pi pi-question-circle" aria-hidden="true"></i>
-                            </button>
-                        }
-                        {{ rowData.totalPoints }}
-                        @if (rowData.totalOwnPoints != null && rowData.totalOpponentPoints != null) {
-                            <div>({{ rowData.totalOwnPoints }} {{ rowData.totalOpponentPoints < 0 ? '+' : '-' }} {{ rowData.totalOpponentPoints < 0 ? -rowData.totalOpponentPoints : rowData.totalOpponentPoints }})</div>
-                        }
-                    </td>
-                </tr>
-                }
-            </ng-template>
-        </p-treetable>
-    } @else if (leaguesLoaded() && selectedLeagues().length === 0) {
+    @if (loading()) {
+        <p>Competities laden...</p>
+    } @else if (error()) {
+        <p class="text-red-500">{{ error() }}</p>
+    } @else if (leagues().length === 0) {
         <p>Er zijn nog geen competities geselecteerd, dus ook nog geen voorspellingen.</p>
+    } @else {
+        <p-tabs value="all">
+            <p-tablist>
+                <p-tab value="all">Alle competities</p-tab>
+                <p-tab value="league">Per competitie</p-tab>
+            </p-tablist>
+            <p-tabpanels>
+                <p-tabpanel value="all">
+                    <app-forecast-all-leagues [leagues]="leagues()" (calculation)="showCalculation($event)" />
+                </p-tabpanel>
+                <p-tabpanel value="league">
+                    <app-forecast-league [leagues]="leagues()" (calculation)="showCalculation($event)" />
+                </p-tabpanel>
+            </p-tabpanels>
+        </p-tabs>
     }
     <p-dialog
-        [(visible)]="calculationVisible"
-        [header]="'Scoreberekening ' + selectedCalculationTeam"
+        [visible]="calculationVisible()"
+        (visibleChange)="calculationVisible.set($event)"
+        [header]="'Scoreberekening ' + (selectedCalculation()?.team ?? '')"
         [modal]="true"
         [dismissableMask]="true"
         [draggable]="false"
@@ -90,6 +33,6 @@
         closeAriaLabel="Sluiten"
         appendTo="body"
     >
-        <div class="forecast-calculation" [innerHTML]="selectedCalculationHtml"></div>
+        <div class="forecast-calculation" [innerHTML]="selectedCalculation()?.calculationHtml"></div>
     </p-dialog>
 </div>

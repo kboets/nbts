@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   bump-version:
@@ -81,3 +82,23 @@ jobs:
           git add pom.xml
           git commit -m "chore: bump Maven version to ${{ steps.bump.outputs.next_version }} [skip ci]"
           git push
+
+      - name: Open the pull request to main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Release ${{ steps.bump.outputs.next_version }}
+        run: |
+          # the pull request titles that main does not have yet
+          {
+            echo "Merging this builds the images and pushes them to Docker Hub."
+            echo
+            git log origin/main..HEAD --first-parent --merges --pretty='- %b'
+          } > "$RUNNER_TEMP/body.md"
+
+          # a release that is not merged yet keeps its pull request: only the version and the contents change
+          NUMBER=$(gh pr list --base main --head release --state open --json number --jq '.[0].number // empty')
+          if [ -n "$NUMBER" ]; then
+            gh pr edit "$NUMBER" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base main --head release --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          fi
