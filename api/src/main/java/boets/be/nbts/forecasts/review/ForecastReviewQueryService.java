@@ -1,5 +1,6 @@
 package boets.be.nbts.forecasts.review;
 
+import boets.be.nbts.forecasts.domain.ForecastRepository;
 import boets.be.nbts.forecasts.review.ForecastReviewSummary.LeagueSummary;
 import boets.be.nbts.forecasts.review.ForecastReviewSummary.PointsRangeSummary;
 import lombok.RequiredArgsConstructor;
@@ -9,6 +10,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -33,6 +35,7 @@ public class ForecastReviewQueryService {
             Sort.Order.asc("id.round"), Sort.Order.asc("id.team"));
 
     private final ForecastReviewRepository forecastReviewRepository;
+    private final ForecastRepository forecastRepository;
 
     /**
      * The reviews that match the filter, most recent matches first.
@@ -58,7 +61,8 @@ public class ForecastReviewQueryService {
      * One reviewed round of every league. With {@code back} 0 that is the most recent round of a league that has
      * reviews (which may still be in progress: its played matches are reviewed already); with 1 the reviewed round
      * before that, and so on. Rounds without reviews (no forecast with enough points) are skipped, and stepping back
-     * continues into the previous season. A league with fewer reviewed rounds than that is left out.
+     * continues into the previous season. The skipped rounds are listed with the reviewed round before them.
+     * A league with fewer reviewed rounds than that is left out.
      */
     public RoundReviews getRoundReviews(int back) {
         Map<Integer, List<ReviewedRound>> roundsPerLeague = forecastReviewRepository.findReviewedRounds().stream()
@@ -75,9 +79,15 @@ public class ForecastReviewQueryService {
         Map<ReviewedRound, List<ForecastReview>> reviewsPerRound = forecastReviewRepository.findByRounds(selected)
                 .stream()
                 .collect(Collectors.groupingBy(ReviewedRound::of));
+        List<ReviewedRound> roundsToSkip = selected.isEmpty() ? List.of() : forecastRepository
+                .findRoundsBelowPoints(ForecastReviewService.REVIEW_MIN_POINTS, LocalDate.now()).stream()
+                .map(round -> new ReviewedRound(round.leagueId(), round.season(), round.round()))
+                .toList();
         List<RoundReviews.LeagueRound> leagues = selected.stream()
                 .filter(reviewsPerRound::containsKey)
-                .map(round -> leagueRound(round, reviewsPerRound.get(round)))
+                .map(round -> leagueRound(round, reviewsPerRound.get(round),
+                        skippedAfter(round, back == 0 ? null : roundsPerLeague.get(round.leagueId()).get(back - 1),
+                                roundsToSkip)))
                 .sorted(Comparator.comparing(RoundReviews.LeagueRound::leagueName,
                                 Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparingInt(RoundReviews.LeagueRound::leagueId))
@@ -85,14 +95,31 @@ public class ForecastReviewQueryService {
         return new RoundReviews(back, hasOlder, leagues);
     }
 
-    private static RoundReviews.LeagueRound leagueRound(ReviewedRound round, List<ForecastReview> reviews) {
+    /**
+     * The rounds to skip of the same league after {@code round} and before {@code next} (null when there is no newer
+     * reviewed round), oldest first.
+     */
+    private static List<RoundReviews.SkippedRound> skippedAfter(ReviewedRound round, ReviewedRound next,
+                                                                List<ReviewedRound> roundsToSkip) {
+        Comparator<ReviewedRound> oldestFirst = ReviewedRound.MOST_RECENT_FIRST.reversed();
+        return roundsToSkip.stream()
+                .filter(skipped -> skipped.leagueId() == round.leagueId())
+                .filter(skipped -> oldestFirst.compare(skipped, round) > 0)
+                .filter(skipped -> next == null || oldestFirst.compare(skipped, next) < 0)
+                .sorted(oldestFirst)
+                .map(skipped -> new RoundReviews.SkippedRound(skipped.season(), skipped.round()))
+                .toList();
+    }
+
+    private static RoundReviews.LeagueRound leagueRound(ReviewedRound round, List<ForecastReview> reviews,
+                                                        List<RoundReviews.SkippedRound> skippedRounds) {
         List<ForecastReview> ordered = reviews.stream()
                 .sorted(Comparator.comparingInt(ForecastReview::forecastPoints).reversed()
                         .thenComparing(ForecastReview::team))
                 .toList();
         ForecastReview first = ordered.getFirst();
         return new RoundReviews.LeagueRound(round.leagueId(), first.leagueName(), first.countryCode(), round.season(),
-                round.round(), OutcomeCounts.of(ordered), ordered);
+                round.round(), OutcomeCounts.of(ordered), ordered, skippedRounds);
     }
 
     private static List<LeagueSummary> perLeague(List<ForecastReview> reviews) {

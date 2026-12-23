@@ -2,6 +2,7 @@ package boets.be.nbts.forecasts.domain;
 
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastDetail;
+import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -120,6 +121,21 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
                 .getMappedResults();
     }
 
+    @Override
+    public List<ForecastRound> findRoundsBelowPoints(int minPoints, LocalDate lastMatchBefore) {
+        Aggregation aggregation = Aggregation.newAggregation(
+                unwind("forecasts"),
+                unwind(DETAIL),
+                group("_id")
+                        .max(TOTAL_POINTS).as("highestPoints")
+                        .max(DETAIL + ".nextMatchDate").as("lastMatchDate"),
+                match(Criteria.where("highestPoints").lt(minPoints).and("lastMatchDate").lt(lastMatchBefore)));
+        return mongoTemplate.aggregate(aggregation, ForecastEntity.class, RoundRow.class)
+                .getMappedResults().stream()
+                .map(RoundRow::id)
+                .toList();
+    }
+
     /**
      * Run the page pipeline for the content and count the documents produced by the base pipeline for the total.
      */
@@ -145,6 +161,9 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
         Forecast toForecast() {
             return new Forecast(leagueName, countryCode, round, List.of(forecastDetail));
         }
+    }
+
+    record RoundRow(ForecastRound id) {
     }
 
     record CountResult(long total) {

@@ -9,9 +9,10 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ReviewService } from '../../service/review.service';
 import { HttpErrorService } from '../../service/http-error.service';
-import { OutcomeCounts, RoundReviews } from '../../shared/models/forecastReview';
+import { LeagueRoundReviews, OutcomeCounts, RoundReviews } from '../../shared/models/forecastReview';
 import { outcomeLabel, outcomeSeverity, score } from './review-display';
 import { ReviewMatchComponent } from './review-match.component';
+import { DEFAULT_MIN_POINTS } from './review-leagues.component';
 
 interface RoundReviewsState {
     loading: boolean;
@@ -35,6 +36,7 @@ export class ReviewRoundsComponent {
     protected readonly outcomeLabel = outcomeLabel;
     protected readonly outcomeSeverity = outcomeSeverity;
     protected readonly score = score;
+    protected readonly skippedLabel = skippedLabel;
 
     /** how many reviewed rounds back in time: 0 is the most recent reviewed round of every league */
     readonly back = signal(0);
@@ -93,4 +95,11 @@ export class ReviewRoundsComponent {
             this.back.update((back) => back - 1);
         }
     }
+}
+
+/** Why there are no reviews of the rounds after the shown one, e.g. "Rondes 14 en 15: geen voorspellingen vanaf 160 punten". */
+export function skippedLabel(league: LeagueRoundReviews): string {
+    const rounds = league.skippedRounds.map((skipped) => (skipped.season === league.season ? `${skipped.round}` : `${skipped.round} (${skipped.season})`));
+    const list = rounds.length === 1 ? `Ronde ${rounds[0]}` : `Rondes ${rounds.slice(0, -1).join(', ')} en ${rounds.at(-1)}`;
+    return `${list}: geen voorspellingen vanaf ${DEFAULT_MIN_POINTS} punten`;
 }

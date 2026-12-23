@@ -71,6 +71,8 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/nbts
       SPRING_MONGODB_HOST: mongo
+      # the same time zone as local development: dates are stored in Mongo as midnight in the zone of the app
+      TZ: Europe/Brussels
     ports:
       - "8090:8080"
     networks:

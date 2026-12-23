@@ -1,6 +1,7 @@
 package boets.be.nbts.forecasts.domain;
 
 import boets.be.nbts.forecasts.domain.models.Forecast;
+import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -34,4 +35,10 @@ public interface ForecastRepositoryCustom {
      * it belongs to.
      */
     List<RoundForecastDetail> findForecastDetailsWithMinPoints(int minPoints);
+
+    /**
+     * Find the stored rounds of which no forecast has at least the given total points, and of which the last match
+     * was before the given date.
+     */
+    List<ForecastRound> findRoundsBelowPoints(int minPoints, LocalDate lastMatchBefore);
 }
