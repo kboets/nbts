@@ -40,6 +40,9 @@
                             }
                         </div>
                     </div>
+                    @if (league.skippedRounds.length > 0) {
+                        <p class="text-muted-color mb-2" data-testid="skipped"><i class="pi pi-info-circle mr-2" aria-hidden="true"></i>{{ skippedLabel(league) }}</p>
+                    }
                     <p-table [value]="league.reviews" [tableStyle]="{ 'min-width': '38rem' }" size="small" [rowHover]="true">
                         <ng-template #header>
                             <tr>

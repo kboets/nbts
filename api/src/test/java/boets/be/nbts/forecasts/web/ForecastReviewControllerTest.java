@@ -112,7 +112,8 @@ class ForecastReviewControllerTest {
                 true, Instant.parse("2026-12-19T06:00:00Z"));
         OutcomeCounts counts = new OutcomeCounts(1, 1, 1, 0, 0, 0, new BigDecimal("100.0"));
         when(forecastReviewQueryService.getRoundReviews(1)).thenReturn(new RoundReviews(1, true, List.of(
-                new RoundReviews.LeagueRound(144, "Jupiler Pro League", "BE", 2026, 14, counts, List.of(review)))));
+                new RoundReviews.LeagueRound(144, "Jupiler Pro League", "BE", 2026, 14, counts, List.of(review),
+                        List.of(new RoundReviews.SkippedRound(2026, 15))))));
 
         restTestClient.get().uri("/api/forecasts/reviews/rounds?back=1")
                 .exchange()
@@ -125,6 +126,8 @@ class ForecastReviewControllerTest {
                 .jsonPath("$.leagues[0].counts.successRate").isEqualTo(100.0)
                 .jsonPath("$.leagues[0].reviews[0].team").isEqualTo("Gent")
                 .jsonPath("$.leagues[0].reviews[0].round").isEqualTo(14)
+                .jsonPath("$.leagues[0].skippedRounds[0].season").isEqualTo(2026)
+                .jsonPath("$.leagues[0].skippedRounds[0].round").isEqualTo(15)
                 .jsonPath("$.leagues[0].reviews[0].id").doesNotExist();
     }
 

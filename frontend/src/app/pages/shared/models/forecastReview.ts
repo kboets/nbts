@@ -51,6 +51,14 @@ export interface LeagueRoundReviews {
     counts: OutcomeCounts;
     /** highest forecast points first */
     reviews: ForecastReview[];
+    /** the played rounds after this one (up to the next reviewed round) without a forecast that has enough points, oldest first */
+    skippedRounds: SkippedRound[];
+}
+
+/** A forecasted and played round without reviews. */
+export interface SkippedRound {
+    season: number;
+    round: number;
 }
 
 /** One reviewed round of every league: the most recent one ({@link back} 0), or one further back in time. */

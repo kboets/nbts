@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
-import { ReviewRoundsComponent } from './review-rounds.component';
+import { ReviewRoundsComponent, skippedLabel } from './review-rounds.component';
 import { ReviewService } from '../../service/review.service';
 import { ForecastReview, LeagueRoundReviews, RoundReviews } from '../../shared/models/forecastReview';
 
@@ -19,7 +19,7 @@ function league(overrides: Partial<LeagueRoundReviews>): LeagueRoundReviews {
     return {
         leagueId: 144, leagueName: 'Jupiler Pro League', countryCode: 'BE', season: 2026, round: 14,
         counts: { reviewed: 1, played: 1, wins: 1, draws: 0, losses: 0, notPlayed: 0, successRate: 100 },
-        reviews: [review({})], ...overrides
+        reviews: [review({})], skippedRounds: [], ...overrides
     };
 }
 
@@ -78,6 +78,22 @@ describe('ReviewRoundsComponent', () => {
         expect(leagues[1].querySelectorAll('tbody tr').length).toBe(3);
         expect(text(element.querySelector('[data-testid="step"]')!)).toBe('Meest recente ronde');
         expect(text(element.querySelector('[data-testid="totals"]')!)).toBe('3 gespeeld · 2 gewonnen · 66.7% · 1 niet gespeeld');
+    });
+
+    it('says which played rounds after the shown one have no forecasts to review', async () => {
+        const bundesliga = { ...BUNDESLIGA, skippedRounds: [{ season: 2026, round: 14 }] };
+        const fixture = await create({ 0: { back: 0, hasOlder: false, leagues: [bundesliga, JUPILER] } });
+        const leagues = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="league"]');
+
+        expect(text(leagues[0].querySelector('[data-testid="skipped"]')!)).toBe('Ronde 14: geen voorspellingen vanaf 160 punten');
+        expect(leagues[1].querySelector('[data-testid="skipped"]')).toBeNull();
+    });
+
+    it('lists several skipped rounds, with the season when it is another one', () => {
+        const skipped = (...rounds: [number, number][]) => skippedLabel(league({ skippedRounds: rounds.map(([season, round]) => ({ season, round })) }));
+
+        expect(skipped([2026, 15], [2026, 16])).toBe('Rondes 15 en 16: geen voorspellingen vanaf 160 punten');
+        expect(skipped([2026, 15], [2026, 16], [2027, 7])).toBe('Rondes 15, 16 en 7 (2027): geen voorspellingen vanaf 160 punten');
     });
 
     it('shows the match from the home side, with the ranks, the score and the outcome', async () => {

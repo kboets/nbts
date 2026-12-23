@@ -16,8 +16,16 @@ public record RoundReviews(int back, boolean hasOlder, List<LeagueRound> leagues
      *
      * @param counts  - how the reviews of this round turned out
      * @param reviews - ordered by forecast points, highest first
+     * @param skippedRounds - the played rounds between this round and the next reviewed one (or, for the most recent
+     *                reviewed round, after it) without a forecast that has enough points to review, oldest first
      */
     public record LeagueRound(int leagueId, String leagueName, String countryCode, int season, int round,
-                              OutcomeCounts counts, List<ForecastReview> reviews) {
+                              OutcomeCounts counts, List<ForecastReview> reviews, List<SkippedRound> skippedRounds) {
+    }
+
+    /**
+     * A forecasted and played round without reviews.
+     */
+    public record SkippedRound(int season, int round) {
     }
 }

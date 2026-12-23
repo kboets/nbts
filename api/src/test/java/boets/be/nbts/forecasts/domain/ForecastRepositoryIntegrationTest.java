@@ -211,6 +211,31 @@ class ForecastRepositoryIntegrationTest {
                 });
     }
 
+    @Test
+    void findsPlayedRoundsWithoutAForecastThatReachesThePoints() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(MongoAutoConfiguration.class, DataMongoAutoConfiguration.class,
+                        DataMongoRepositoriesAutoConfiguration.class))
+                .withUserConfiguration(RepositoryConfiguration.class)
+                .withPropertyValues(
+                        "spring.mongodb.uri=" + SharedMongoContainer.uriForDatabase("nbts_forecasts_below_points"))
+                .run(context -> {
+                    ForecastRepository repository = context.getBean(ForecastRepository.class);
+                    repository.deleteAll();
+                    LocalDate friday = LocalDate.of(2026, 5, 1);
+                    LocalDate sunday = LocalDate.of(2026, 5, 3);
+                    ForecastRound below = new ForecastRound(10, 1, 2026);
+                    repository.save(new ForecastEntity(below, List.of(
+                            new Forecast("League A", "BE", 10, List.of(detail("A1", 159, friday), detail("A2", -20, sunday))))));
+                    repository.save(new ForecastEntity(new ForecastRound(11, 1, 2026), List.of(
+                            new Forecast("League A", "BE", 11, List.of(detail("A1", 160, friday), detail("A2", 20, friday))))));
+
+                    assertThat(repository.findRoundsBelowPoints(160, sunday.plusDays(1))).containsExactly(below);
+                    // the last match of the round is not before the date
+                    assertThat(repository.findRoundsBelowPoints(160, sunday)).isEmpty();
+                });
+    }
+
     private static ForecastDetail detail(String team, int totalPoints) {
         return detail(team, totalPoints, LocalDate.of(2026, 5, 1));
     }

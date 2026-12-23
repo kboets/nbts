@@ -1,5 +1,7 @@
 package boets.be.nbts.forecasts.review;
 
+import boets.be.nbts.forecasts.domain.ForecastRepository;
+import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import boets.be.nbts.forecasts.review.ForecastReviewSummary.LeagueSummary;
 import boets.be.nbts.forecasts.review.ForecastReviewSummary.PointsRangeSummary;
 import org.junit.jupiter.api.Test;
@@ -28,7 +30,8 @@ class ForecastReviewQueryServiceTest {
     private static final PageRequest ORDERED_PAGE = PageRequest.of(1, 10, ForecastReviewQueryService.REVIEW_ORDER);
 
     private final ForecastReviewRepository repository = mock(ForecastReviewRepository.class);
-    private final ForecastReviewQueryService service = new ForecastReviewQueryService(repository);
+    private final ForecastRepository forecastRepository = mock(ForecastRepository.class);
+    private final ForecastReviewQueryService service = new ForecastReviewQueryService(repository, forecastRepository);
 
     @Test
     void summarisesInTotalPerLeagueAndPerPointsRange() {
@@ -146,6 +149,33 @@ class ForecastReviewQueryServiceTest {
         assertThat(twoBack.leagues()).extracting(RoundReviews.LeagueRound::leagueId, RoundReviews.LeagueRound::round)
                 .containsExactly(tuple(78, 9));
         assertThat(twoBack.hasOlder()).isFalse();
+    }
+
+    @Test
+    void listsThePlayedRoundsWithoutEnoughPointsWithTheReviewedRoundBeforeThem() {
+        roundsWithReviews(
+                inRound(144, 2026, 15, "Gent", 170, MatchOutcome.WIN),
+                inRound(78, 2026, 13, "Bayern", 220, MatchOutcome.DRAW),
+                inRound(78, 2026, 9, "Leipzig", 175, MatchOutcome.LOSS),
+                inRound(78, 2025, 32, "Leipzig", 175, MatchOutcome.LOSS));
+        // asked for rounds of which the last match was before today
+        when(forecastRepository.findRoundsBelowPoints(160, LocalDate.now())).thenReturn(List.of(
+                new ForecastRound(14, 78, 2026), new ForecastRound(11, 78, 2026), new ForecastRound(10, 78, 2026),
+                new ForecastRound(8, 78, 2026), new ForecastRound(34, 78, 2025), new ForecastRound(12, 144, 2026)));
+
+        assertThat(service.getRoundReviews(0).leagues())
+                .extracting(RoundReviews.LeagueRound::round, RoundReviews.LeagueRound::skippedRounds)
+                .containsExactly(tuple(13, List.of(skipped(2026, 14))), tuple(15, List.of()));
+        assertThat(service.getRoundReviews(1).leagues())
+                .extracting(RoundReviews.LeagueRound::round, RoundReviews.LeagueRound::skippedRounds)
+                .containsExactly(tuple(9, List.of(skipped(2026, 10), skipped(2026, 11))));
+        assertThat(service.getRoundReviews(2).leagues())
+                .extracting(RoundReviews.LeagueRound::round, RoundReviews.LeagueRound::skippedRounds)
+                .containsExactly(tuple(32, List.of(skipped(2025, 34), skipped(2026, 8))));
+    }
+
+    private static RoundReviews.SkippedRound skipped(int season, int round) {
+        return new RoundReviews.SkippedRound(season, round);
     }
 
     @Test

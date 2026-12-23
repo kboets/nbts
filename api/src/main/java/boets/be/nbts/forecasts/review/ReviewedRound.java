@@ -3,7 +3,7 @@ package boets.be.nbts.forecasts.review;
 import java.util.Comparator;
 
 /**
- * A round of a league that has at least one review.
+ * A round of a league, to order the reviewed rounds and find the rounds between them.
  */
 public record ReviewedRound(int leagueId, int season, int round) {
 

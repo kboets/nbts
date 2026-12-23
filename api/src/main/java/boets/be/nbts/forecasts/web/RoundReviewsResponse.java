@@ -11,14 +11,15 @@ import java.util.List;
 public record RoundReviewsResponse(int back, boolean hasOlder, List<LeagueRoundResponse> leagues) {
 
     public record LeagueRoundResponse(int leagueId, String leagueName, String countryCode, int season, int round,
-                                      OutcomeCounts counts, List<ForecastReviewResponse> reviews) {
+                                      OutcomeCounts counts, List<ForecastReviewResponse> reviews,
+                                      List<RoundReviews.SkippedRound> skippedRounds) {
     }
 
     static RoundReviewsResponse of(RoundReviews roundReviews) {
         return new RoundReviewsResponse(roundReviews.back(), roundReviews.hasOlder(), roundReviews.leagues().stream()
                 .map(league -> new LeagueRoundResponse(league.leagueId(), league.leagueName(), league.countryCode(),
                         league.season(), league.round(), league.counts(),
-                        league.reviews().stream().map(ForecastReviewResponse::of).toList()))
+                        league.reviews().stream().map(ForecastReviewResponse::of).toList(), league.skippedRounds()))
                 .toList());
     }
 }
