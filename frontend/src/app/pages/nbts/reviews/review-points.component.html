@@ -13,20 +13,20 @@
             <ng-template #header>
                 <tr>
                     <th style="width: 8rem">Punten</th>
-                    <th style="width: 6.5rem" class="text-right">Gespeeld</th>
-                    <th style="width: 6.5rem" class="text-right">Gewonnen</th>
-                    <th style="width: 5.5rem" class="text-right">Gelijk</th>
-                    <th style="width: 6.5rem" class="text-right">Verloren</th>
+                    <th style="width: 6.5rem" class="text-right!">Gespeeld</th>
+                    <th style="width: 6.5rem" class="text-right!">Gewonnen</th>
+                    <th style="width: 5.5rem" class="text-right!">Gelijk</th>
+                    <th style="width: 6.5rem" class="text-right!">Verloren</th>
                     <th>Slaagpercentage</th>
                 </tr>
             </ng-template>
             <ng-template #body let-row>
                 <tr [class.font-semibold]="row.total" data-testid="points-row">
                     <td>{{ row.label }}</td>
-                    <td class="text-right">{{ row.counts.played }}</td>
-                    <td class="text-right">{{ row.counts.wins }}</td>
-                    <td class="text-right">{{ row.counts.draws }}</td>
-                    <td class="text-right">{{ row.counts.losses }}</td>
+                    <td class="text-right!">{{ row.counts.played }}</td>
+                    <td class="text-right!">{{ row.counts.wins }}</td>
+                    <td class="text-right!">{{ row.counts.draws }}</td>
+                    <td class="text-right!">{{ row.counts.losses }}</td>
                     <td>
                         @if (row.counts.successRate !== null) {
                             <div class="flex items-center gap-3">

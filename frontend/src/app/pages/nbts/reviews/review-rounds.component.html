@@ -45,8 +45,8 @@
                             <tr>
                                 <th style="width: 7rem">Datum</th>
                                 <th>Wedstrijd</th>
-                                <th style="width: 5rem" class="text-right">Punten</th>
-                                <th style="width: 5.5rem" class="text-center">Uitslag</th>
+                                <th style="width: 5rem" class="text-right!">Punten</th>
+                                <th style="width: 5.5rem" class="text-center!">Uitslag</th>
                                 <th style="width: 8.5rem">Resultaat</th>
                             </tr>
                         </ng-template>
@@ -54,8 +54,8 @@
                             <tr>
                                 <td>{{ review.matchDate | date: 'dd/MM/yyyy' }}</td>
                                 <td><app-review-match [review]="review" /></td>
-                                <td class="text-right">{{ review.forecastPoints }}</td>
-                                <td class="text-center">{{ score(review) }}</td>
+                                <td class="text-right!">{{ review.forecastPoints }}</td>
+                                <td class="text-center!">{{ score(review) }}</td>
                                 <td><p-tag [value]="outcomeLabel(review.outcome)" [severity]="outcomeSeverity(review.outcome)" /></td>
                             </tr>
                         </ng-template>
