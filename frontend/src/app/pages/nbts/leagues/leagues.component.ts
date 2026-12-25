@@ -18,8 +18,6 @@ import { LeagueService } from '../../service/league.service';
 import { League } from '../../shared/models/league';
 import { Country } from '../../shared/models/country';
 import { LeagueStore } from '../../service/league.store';
-import { ResultService } from '../../service/result.service';
-import { StandingService } from '../../service/standing.service';
 
 @Component({
     selector: 'app-leagues',
@@ -39,8 +37,6 @@ export class LeaguesComponent implements OnInit {
     private countryService = inject(CountryService);
     private leaguesService = inject(LeagueService);
     private leagueStore = inject(LeagueStore);
-    private resultService = inject(ResultService);
-    private standingService = inject(StandingService);
     public leagues = this.leagueStore.selectedLeagues;
 
     public countries = signal<Country[] | null>(null);
@@ -134,12 +130,8 @@ export class LeaguesComponent implements OnInit {
     }
 
     openResults(league: League) {
-        this.resultService.selectLeagueForResult(league.leagueId);
-        this.resultService.selectSeasonForResult(league.season);
-        this.standingService.selectLeagueForStanding(league.leagueId);
-        this.standingService.selectSeasonForStanding(league.season);
-
-        this.router.navigate(['/nbts/results']);
+        // the results page opens the league of its url; without a league it shows the overview
+        this.router.navigate(['/nbts/results'], { queryParams: { league: league.leagueId, season: league.season } });
     }
 
     confirmDelete(event: Event, league: League) {
