@@ -5,6 +5,7 @@ import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastDetail;
 import boets.be.nbts.leagues.domain.models.ForecastLeague;
 import boets.be.nbts.results.domain.models.Result;
+import boets.be.nbts.results.domain.models.RoundStandings;
 import boets.be.nbts.results.domain.models.Standing;
 import org.junit.jupiter.api.Test;
 
@@ -34,7 +35,8 @@ class ForecastCalculatorTest {
         Standing standing = new Standing(1, 2026, 3, "B", 2, 0, 0, 0, 0, 0, LocalDate.of(2026, 1, 1));
 
         Forecast forecast = new ForecastCalculator(engine).calculate(LEAGUE, List.of(
-                new CalculationContext(18, "A", "C", 0, 0, next, List.of(previous, away), List.of(standing))));
+                new CalculationContext(18, "A", "C", 0, 0, next, List.of(previous, away),
+                        List.of(new RoundStandings(1, List.of(standing))))));
 
         assertThat(forecast.leagueName()).isEqualTo("League");
         assertThat(forecast.countryCode()).isEqualTo("BE");
@@ -53,6 +55,42 @@ class ForecastCalculatorTest {
                             "<p>Volgende wedstrijd is thuis</p><p><b>A</b> - C: voeg extra punten toe: 10</p>")
                     .endsWith("<p>55 + 65 + 10 = <b>130</b></p>");
         });
+    }
+
+    @Test
+    void keepsTheRankOfBothTeamsInTheRoundOfTheNextMatch() {
+        PointsCalculationEngine engine = mock(PointsCalculationEngine.class);
+        when(engine.calculateTotalPoints(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        Result next = new Result(2, "League", "A", "B", null, null,
+                LocalDate.of(2026, 1, 8), "NS", false, false, 12, true);
+        List<RoundStandings> standingsPerRound = List.of(
+                new RoundStandings(11, List.of(standing("A", 4), standing("B", 9))),
+                new RoundStandings(12, List.of(standing("A", 3), standing("B", 10))));
+
+        var details = new ForecastCalculator(engine).calculate(LEAGUE, List.of(
+                new CalculationContext(18, "A", "B", 0, 0, next, List.of(), standingsPerRound),
+                new CalculationContext(18, "B", "A", 0, 0, next, List.of(), standingsPerRound))).forecastDetails();
+
+        assertThat(details).extracting(ForecastDetail::teamRank).containsExactly(3, 10);
+        assertThat(details).extracting(ForecastDetail::opponentRank).containsExactly(10, 3);
+    }
+
+    @Test
+    void keepsNoRankOfATeamWithoutStandings() {
+        PointsCalculationEngine engine = mock(PointsCalculationEngine.class);
+        when(engine.calculateTotalPoints(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        Result next = new Result(2, "League", "A", "B", null, null,
+                LocalDate.of(2026, 1, 8), "NS", false, false, 12, true);
+
+        var details = new ForecastCalculator(engine).calculate(LEAGUE, List.of(
+                new CalculationContext(18, "A", "B", 0, 0, next, List.of(), List.of()))).forecastDetails();
+
+        assertThat(details.getFirst().teamRank()).isNull();
+        assertThat(details.getFirst().opponentRank()).isNull();
+    }
+
+    private static Standing standing(String team, int rank) {
+        return new Standing(1, 2026, rank, team, 0, 0, 0, 0, 0, 0, LocalDate.of(2026, 1, 1));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package boets.be.nbts.results.domain;
 
 import boets.be.nbts.config.NbtsCacheConfiguration;
+import boets.be.nbts.results.domain.models.RoundStandings;
 import boets.be.nbts.results.domain.models.Standing;
 import boets.be.nbts.results.web.RoundClient;
 import boets.be.nbts.results.web.StandingClient;
@@ -115,6 +116,18 @@ class StandingServiceTest {
 
         assertThat(standings).isEqualTo(storedStandings);
         verify(standingClientService, never()).getStandingsByLeagueAndSeason(anyInt(), anyInt());
+    }
+
+    @Test
+    void findStoredStandingsPerRound_shouldReturnAllStoredRoundsInOrderWithoutFetching() {
+        when(standingsRepository.findByLeagueIdAndSeason(407, 2026)).thenReturn(List.of(
+                new StandingsEntity(new LeagueSeasonRoundId(407, 2026, 11), List.of(standing(407, 3))),
+                new StandingsEntity(new LeagueSeasonRoundId(407, 2026, 9), List.of(standing(407, 5)))));
+
+        assertThat(standingService.findStoredStandingsPerRound(407, 2026)).containsExactly(
+                new RoundStandings(9, List.of(standing(407, 5))),
+                new RoundStandings(11, List.of(standing(407, 3))));
+        verifyNoInteractions(standingClientService, roundClientService);
     }
 
     @Test

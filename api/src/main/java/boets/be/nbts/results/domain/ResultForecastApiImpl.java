@@ -2,6 +2,7 @@ package boets.be.nbts.results.domain;
 
 import boets.be.nbts.results.ResultForecastApi;
 import boets.be.nbts.results.domain.models.Result;
+import boets.be.nbts.results.domain.models.RoundStandings;
 import boets.be.nbts.results.domain.models.Standing;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,11 @@ class ResultForecastApiImpl implements ResultForecastApi {
     @Override
     public Optional<List<Standing>> findStoredStandings(int leagueId, int season, int round) {
         return standingService.findStoredStandings(leagueId, season, round);
+    }
+
+    @Override
+    public List<RoundStandings> findStoredStandingsPerRound(int leagueId, int season) {
+        return standingService.findStoredStandingsPerRound(leagueId, season);
     }
 
     @Override

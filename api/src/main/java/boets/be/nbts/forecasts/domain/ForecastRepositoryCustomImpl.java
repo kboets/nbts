@@ -1,7 +1,5 @@
 package boets.be.nbts.forecasts.domain;
 
-import boets.be.nbts.forecasts.domain.models.Forecast;
-import boets.be.nbts.forecasts.domain.models.ForecastDetail;
 import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -28,7 +26,7 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
     private final MongoTemplate mongoTemplate;
 
     @Override
-    public Page<Forecast> findForecastDetailsAbovePoints(int minPoints, Pageable pageable) {
+    public Page<RoundForecastDetail> findForecastDetailsAbovePoints(int minPoints, Pageable pageable) {
         List<AggregationOperation> filter = List.of(
                 unwind("forecasts"),
                 unwind(DETAIL),
@@ -39,9 +37,9 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
         pageOps.add(skip(pageable.getOffset()));
         pageOps.add(limit(pageable.getPageSize()));
         pageOps.add(project()
+                .and("_id").as("forecastRound")
                 .and("forecasts.leagueName").as("leagueName")
                 .and("forecasts.countryCode").as("countryCode")
-                .and("forecasts.round").as("round")
                 .and(DETAIL).as("forecastDetail")
                 .andExclude("_id"));
 
@@ -49,7 +47,7 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
     }
 
     @Override
-    public Page<Forecast> findHighestForecastDetailPerRound(Pageable pageable) {
+    public Page<RoundForecastDetail> findHighestForecastDetailPerRound(Pageable pageable) {
         // One document per detail, grouped back per stored round (_id = ForecastRound), keeping only the best detail.
         List<AggregationOperation> perRound = List.of(
                 unwind("forecasts"),
@@ -58,7 +56,6 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
                 group("_id")
                         .first("forecasts.leagueName").as("leagueName")
                         .first("forecasts.countryCode").as("countryCode")
-                        .first("forecasts.round").as("round")
                         .first(DETAIL).as("forecastDetail")
                         .first(TOTAL_POINTS).as("totalPoints"));
 
@@ -67,13 +64,15 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
         pageOps.add(sort(Sort.by(Sort.Direction.DESC, "totalPoints").and(Sort.by(Sort.Direction.ASC, "_id"))));
         pageOps.add(skip(pageable.getOffset()));
         pageOps.add(limit(pageable.getPageSize()));
-        pageOps.add(project("leagueName", "countryCode", "round", "forecastDetail").andExclude("_id"));
+        pageOps.add(project("leagueName", "countryCode", "forecastDetail")
+                .and("_id").as("forecastRound")
+                .andExclude("_id"));
 
         return toPage(pageOps, perRound, pageable);
     }
 
     @Override
-    public Page<Forecast> findNextRoundForecastDetails(LocalDate fromDate, Integer minPoints, Pageable pageable) {
+    public Page<RoundForecastDetail> findNextRoundForecastDetails(LocalDate fromDate, Integer minPoints, Pageable pageable) {
         Criteria upcoming = Criteria.where(DETAIL + ".nextMatchDate").gte(fromDate);
         if (minPoints != null) {
             upcoming = upcoming.and(TOTAL_POINTS).gte(minPoints);
@@ -84,7 +83,7 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
         // seasons, or before its next forecast is calculated) does not show stale forecasts.
         List<AggregationOperation> nextRounds = List.of(
                 sort(Sort.by(Sort.Direction.DESC, "_id.season", "_id.round")),
-                group("_id.leagueId").first("forecasts").as("forecasts"),
+                group("_id.leagueId").first("_id").as("forecastRound").first("forecasts").as("forecasts"),
                 unwind("forecasts"),
                 unwind(DETAIL),
                 match(upcoming));
@@ -95,10 +94,9 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
                 .and(Sort.by(Sort.Direction.ASC, "_id", DETAIL + ".team"))));
         pageOps.add(skip(pageable.getOffset()));
         pageOps.add(limit(pageable.getPageSize()));
-        pageOps.add(project()
+        pageOps.add(project("forecastRound")
                 .and("forecasts.leagueName").as("leagueName")
                 .and("forecasts.countryCode").as("countryCode")
-                .and("forecasts.round").as("round")
                 .and(DETAIL).as("forecastDetail")
                 .andExclude("_id"));
 
@@ -139,13 +137,11 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
     /**
      * Run the page pipeline for the content and count the documents produced by the base pipeline for the total.
      */
-    private Page<Forecast> toPage(List<AggregationOperation> pageOps, List<AggregationOperation> countBase,
+    private Page<RoundForecastDetail> toPage(List<AggregationOperation> pageOps, List<AggregationOperation> countBase,
                                   Pageable pageable) {
-        List<Forecast> content = mongoTemplate
-                .aggregate(Aggregation.newAggregation(pageOps), ForecastEntity.class, ForecastDetailRow.class)
-                .getMappedResults().stream()
-                .map(ForecastDetailRow::toForecast)
-                .toList();
+        List<RoundForecastDetail> content = mongoTemplate
+                .aggregate(Aggregation.newAggregation(pageOps), ForecastEntity.class, RoundForecastDetail.class)
+                .getMappedResults();
 
         List<AggregationOperation> countOps = new ArrayList<>(countBase);
         countOps.add(count().as("total"));
@@ -155,12 +151,6 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
         long total = countResult == null ? 0 : countResult.total();
 
         return new PageImpl<>(content, pageable, total);
-    }
-
-    record ForecastDetailRow(String leagueName, String countryCode, int round, ForecastDetail forecastDetail) {
-        Forecast toForecast() {
-            return new Forecast(leagueName, countryCode, round, List.of(forecastDetail));
-        }
     }
 
     record RoundRow(ForecastRound id) {

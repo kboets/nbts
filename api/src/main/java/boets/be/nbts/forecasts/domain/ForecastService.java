@@ -5,6 +5,7 @@ import boets.be.nbts.forecasts.domain.calculator.CalculationContext;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import boets.be.nbts.leagues.domain.models.ForecastLeague;
+import boets.be.nbts.results.ResultForecastApi;
 import boets.be.nbts.results.domain.models.Result;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +29,7 @@ public class ForecastService {
 
     private final ForecastRepository forecastRepository;
     private final ForecastCalculator forecastCalculator;
+    private final ResultForecastApi resultForecastApi;
 
     /**
      * Forecast the round to forecast of a league, unless that is not needed or not possible:
@@ -76,7 +78,7 @@ public class ForecastService {
      * Each returned forecast contains exactly one forecast detail.
      */
     public Page<Forecast> getTopForecasts(Pageable pageable) {
-        return forecastRepository.findForecastDetailsAbovePoints(TOP_FORECAST_MIN_POINTS, pageable);
+        return withRanks(forecastRepository.findForecastDetailsAbovePoints(TOP_FORECAST_MIN_POINTS, pageable));
     }
 
     /**
@@ -84,7 +86,7 @@ public class ForecastService {
      * Each returned forecast contains exactly one forecast detail.
      */
     public Page<Forecast> getHighestForecastPerRound(Pageable pageable) {
-        return forecastRepository.findHighestForecastDetailPerRound(pageable);
+        return withRanks(forecastRepository.findHighestForecastDetailPerRound(pageable));
     }
 
     /**
@@ -93,13 +95,25 @@ public class ForecastService {
      * @param minPoints - only forecasts with at least this many total points, or null for all forecasts
      */
     public Page<Forecast> getNextRoundForecasts(Integer minPoints, Pageable pageable) {
-        return forecastRepository.findNextRoundForecastDetails(LocalDate.now(), minPoints, pageable);
+        return withRanks(forecastRepository.findNextRoundForecastDetails(LocalDate.now(), minPoints, pageable));
+    }
+
+    private Page<Forecast> withRanks(Page<RoundForecastDetail> details) {
+        MissingRanks missingRanks = new MissingRanks(resultForecastApi);
+        return details.map(detail ->
+                detail.toForecast(missingRanks.fillIn(detail.forecastRound(), detail.forecastDetail())));
     }
 
     public List<Forecast> getForecasts(int leagueId, int round, int season) {
-        return forecastRepository.findById(new ForecastRound(round, leagueId, season))
+        ForecastRound forecastRound = new ForecastRound(round, leagueId, season);
+        MissingRanks missingRanks = new MissingRanks(resultForecastApi);
+        return forecastRepository.findById(forecastRound)
                 .map(ForecastEntity::forecasts)
-                .orElse(List.of());
+                .orElse(List.of()).stream()
+                .map(forecast -> forecast.withForecastDetails(forecast.forecastDetails().stream()
+                        .map(detail -> missingRanks.fillIn(forecastRound, detail))
+                        .toList()))
+                .toList();
     }
 
     public void saveForecast(ForecastRound forecastRound, List<Forecast> forecasts) {
@@ -149,7 +163,7 @@ public class ForecastService {
 
     /**
      * Prepare the data for forecasting by extracting the last 6 results for each team and the next match for each team.
-     * @param rawData - ForecastRawData containing the results and standings for a specific league
+     * @param rawData - ForecastRawData containing the results and standings per round for a specific league
      * @return List of CalculationContext objects containing the prepared data for forecasting
      */
     public List<CalculationContext> prepareDataForForecasting(ForecastRawData rawData) {
@@ -194,7 +208,7 @@ public class ForecastService {
                 continue;
             }
             if (lastResults.size() >= 6) {
-                CalculationContext calculationContext = new CalculationContext(teams.size(), team, opponent, teamScore, opponentScore, nextMatch, lastResults, rawData.standings());
+                CalculationContext calculationContext = new CalculationContext(teams.size(), team, opponent, teamScore, opponentScore, nextMatch, lastResults, rawData.standingsPerRound());
                 calculationContexts.add(calculationContext);
             }
         }

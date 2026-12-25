@@ -186,6 +186,15 @@ describe('ForecastsComponent', () => {
         expect(fixture.nativeElement.textContent).toContain('Er zijn nog geen competities geselecteerd');
     });
 
+    it('shows the rank of the team and the opponent behind their names, for home and away matches', async () => {
+        const ranks = { teamRank: 2, opponentRank: 15 };
+        const fixture = await render([league(1, 'League')], {
+            getForecasts: () => of([forecast([detail('Home', 200, ranks), detail('Away', 180, { ...ranks, nextMatchHomeTeam: 'Opponent' }), detail('Old', 170, { teamRank: null, opponentRank: null })])])
+        });
+
+        expect(rows(leagueTab(fixture)).map((cells) => cells[1])).toEqual(['Home (2) - Opponent (15)', 'Opponent (15) - Away (2)', 'Old - Opponent']);
+    });
+
     it('shows how the total is built up', () => {
         expect(breakdown(detail('A', 42, { totalOwnPoints: 62, totalOpponentPoints: 20 }))).toBe('62 - 20');
         expect(breakdown(detail('A', 6, { totalOwnPoints: 1, totalOpponentPoints: -5 }))).toBe('1 + 5');

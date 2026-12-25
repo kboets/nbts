@@ -76,17 +76,17 @@ class ForecastRepositoryIntegrationTest {
                     repository.save(new ForecastEntity(new ForecastRound(11, 2, 2026), List.of(
                             new Forecast("League B", "NL", 11, List.of(detail("B1", 200), detail("B2", 101))))));
 
-                    Page<Forecast> first = repository.findForecastDetailsAbovePoints(100, PageRequest.of(0, 2));
+                    Page<RoundForecastDetail> first = repository.findForecastDetailsAbovePoints(100, PageRequest.of(0, 2));
                     assertThat(first.getTotalElements()).isEqualTo(4);
                     assertThat(first.getTotalPages()).isEqualTo(2);
-                    assertThat(first.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
+                    assertThat(first.getContent()).extracting(f -> f.forecastDetail().team())
                             .containsExactly("B1", "A1");
                     assertThat(first.getContent().getFirst().leagueName()).isEqualTo("League B");
-                    assertThat(first.getContent().getFirst().round()).isEqualTo(11);
-                    assertThat(first.getContent()).allSatisfy(f -> assertThat(f.forecastDetails()).hasSize(1));
+                    assertThat(first.getContent().getFirst().forecastRound())
+                            .isEqualTo(new ForecastRound(11, 2, 2026));
 
-                    Page<Forecast> second = repository.findForecastDetailsAbovePoints(100, PageRequest.of(1, 2));
-                    assertThat(second.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
+                    Page<RoundForecastDetail> second = repository.findForecastDetailsAbovePoints(100, PageRequest.of(1, 2));
+                    assertThat(second.getContent()).extracting(f -> f.forecastDetail().team())
                             .containsExactly("A4", "B2");
                 });
     }
@@ -113,19 +113,19 @@ class ForecastRepositoryIntegrationTest {
                     // a round without forecasts has no highest forecast and is left out
                     repository.save(new ForecastEntity(new ForecastRound(12, 2, 2026), List.of()));
 
-                    Page<Forecast> first = repository.findHighestForecastDetailPerRound(PageRequest.of(0, 2));
+                    Page<RoundForecastDetail> first = repository.findHighestForecastDetailPerRound(PageRequest.of(0, 2));
                     assertThat(first.getTotalElements()).isEqualTo(3);
                     assertThat(first.getTotalPages()).isEqualTo(2);
-                    assertThat(first.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
+                    assertThat(first.getContent()).extracting(f -> f.forecastDetail().team())
                             .containsExactly("B1", "A3");
-                    assertThat(first.getContent()).extracting(Forecast::leagueName, Forecast::round)
-                            .containsExactly(tuple("League B", 11), tuple("League A", 10));
-                    assertThat(first.getContent()).allSatisfy(f -> assertThat(f.forecastDetails()).hasSize(1));
+                    assertThat(first.getContent()).extracting(RoundForecastDetail::leagueName, RoundForecastDetail::forecastRound)
+                            .containsExactly(tuple("League B", new ForecastRound(11, 2, 2026)),
+                                    tuple("League A", new ForecastRound(10, 1, 2026)));
 
-                    Page<Forecast> second = repository.findHighestForecastDetailPerRound(PageRequest.of(1, 2));
-                    assertThat(second.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
+                    Page<RoundForecastDetail> second = repository.findHighestForecastDetailPerRound(PageRequest.of(1, 2));
+                    assertThat(second.getContent()).extracting(f -> f.forecastDetail().team())
                             .containsExactly("A5");
-                    assertThat(second.getContent().getFirst().forecastDetails().getFirst().totalPoints()).isEqualTo(30);
+                    assertThat(second.getContent().getFirst().forecastDetail().totalPoints()).isEqualTo(30);
                 });
     }
 
@@ -161,24 +161,25 @@ class ForecastRepositoryIntegrationTest {
                     repository.save(new ForecastEntity(new ForecastRound(20, 3, 2026), List.of(
                             new Forecast("League C", "FR", 20, List.of(detail("STALE", 250, yesterday))))));
 
-                    Page<Forecast> first = repository.findNextRoundForecastDetails(today, null, PageRequest.of(0, 3));
+                    Page<RoundForecastDetail> first = repository.findNextRoundForecastDetails(today, null, PageRequest.of(0, 3));
                     assertThat(first.getTotalElements()).isEqualTo(5);
                     assertThat(first.getTotalPages()).isEqualTo(2);
-                    assertThat(first.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
+                    assertThat(first.getContent()).extracting(f -> f.forecastDetail().team())
                             .containsExactly("A2", "B1", "A3");
-                    assertThat(first.getContent()).extracting(Forecast::leagueName, Forecast::round)
-                            .containsExactly(tuple("League A", 11), tuple("League B", 5), tuple("League A", 11));
-                    assertThat(first.getContent()).allSatisfy(f -> assertThat(f.forecastDetails()).hasSize(1));
+                    assertThat(first.getContent()).extracting(RoundForecastDetail::leagueName, RoundForecastDetail::forecastRound)
+                            .containsExactly(tuple("League A", new ForecastRound(11, 1, 2026)),
+                                    tuple("League B", new ForecastRound(5, 2, 2026)),
+                                    tuple("League A", new ForecastRound(11, 1, 2026)));
 
-                    Page<Forecast> second = repository.findNextRoundForecastDetails(today, null, PageRequest.of(1, 3));
-                    assertThat(second.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
+                    Page<RoundForecastDetail> second = repository.findNextRoundForecastDetails(today, null, PageRequest.of(1, 3));
+                    assertThat(second.getContent()).extracting(f -> f.forecastDetail().team())
                             .containsExactly("A1", "B2");
 
                     // minimum points is inclusive (B1 has exactly 90) and the total only counts the kept forecasts;
                     // forecasts of played matches or stale rounds stay out, whatever their points
-                    Page<Forecast> minPoints = repository.findNextRoundForecastDetails(today, 90, PageRequest.of(0, 3));
+                    Page<RoundForecastDetail> minPoints = repository.findNextRoundForecastDetails(today, 90, PageRequest.of(0, 3));
                     assertThat(minPoints.getTotalElements()).isEqualTo(2);
-                    assertThat(minPoints.getContent()).extracting(f -> f.forecastDetails().getFirst().team())
+                    assertThat(minPoints.getContent()).extracting(f -> f.forecastDetail().team())
                             .containsExactly("A2", "B1");
                 });
     }
@@ -195,7 +196,7 @@ class ForecastRepositoryIntegrationTest {
                     ForecastRepository repository = context.getBean(ForecastRepository.class);
                     repository.deleteAll();
                     ForecastDetail withMatchId = new ForecastDetail(LocalDate.of(2026, 5, 1), "A1", "A1", "Opponent",
-                            0, 0, 170, 10, 160, "<p></p>", 501);
+                            0, 0, 170, 10, 160, "<p></p>", 501, 2, 15);
                     repository.save(new ForecastEntity(new ForecastRound(10, 1, 2026), List.of(
                             new Forecast("League A", "BE", 10, List.of(withMatchId, detail("A2", 159))))));
                     repository.save(new ForecastEntity(new ForecastRound(11, 2, 2025), List.of(

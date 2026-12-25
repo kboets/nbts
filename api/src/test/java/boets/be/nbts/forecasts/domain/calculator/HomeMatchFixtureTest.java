@@ -12,7 +12,9 @@ import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastDetail;
 import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import boets.be.nbts.leagues.domain.models.ForecastLeague;
+import boets.be.nbts.results.ResultForecastApi;
 import boets.be.nbts.results.domain.models.Result;
+import boets.be.nbts.results.domain.models.RoundStandings;
 import boets.be.nbts.results.domain.models.Standing;
 import boets.be.nbts.results.web.ResultClientService;
 import org.junit.jupiter.api.Test;
@@ -75,8 +77,10 @@ class HomeMatchFixtureTest {
                 standing("IF Brommapojkarna", 6),
                 standing("IF Elfsborg", 8));
         ForecastRawData raw = new ForecastRawData(
-                new ForecastLeague(113, "Allsvenskan", 2026, "SE"), results, standings, 17);
-        CalculationContext context = new ForecastService(mock(ForecastRepository.class), mock(ForecastCalculator.class))
+                new ForecastLeague(113, "Allsvenskan", 2026, "SE"), results,
+                List.of(new RoundStandings(17, standings)), 17);
+        CalculationContext context = new ForecastService(mock(ForecastRepository.class), mock(ForecastCalculator.class),
+                mock(ResultForecastApi.class))
                 .prepareDataForForecasting(raw).stream()
                 .filter(item -> item.team().equals("Hammarby FF"))
                 .findFirst().orElseThrow();
@@ -122,12 +126,14 @@ class HomeMatchFixtureTest {
                 standing("BK Hacken", 4),
                 standing("Hammarby FF", 1));
         ForecastRawData raw = new ForecastRawData(
-                new ForecastLeague(113, "Allsvenskan", 2026, "SE"), results, standings, 17);
+                new ForecastLeague(113, "Allsvenskan", 2026, "SE"), results,
+                List.of(new RoundStandings(17, standings)), 17);
         PointsCalculationEngine engine = new PointsCalculationEngine(List.of(
                 new BaseMatchResultRule(), new OpponentRankRule(), new BoosterRule(),
                 new NextMatchRule(), new HtmlDefinerRule()));
         ForecastRepository repository = mock(ForecastRepository.class);
-        ForecastService service = new ForecastService(repository, new ForecastCalculator(engine));
+        ForecastService service = new ForecastService(repository, new ForecastCalculator(engine),
+                mock(ResultForecastApi.class));
         CalculationContext context = service.prepareDataForForecasting(raw).stream()
                 .filter(item -> item.team().equals("Kalmar FF"))
                 .findFirst().orElseThrow();

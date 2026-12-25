@@ -2,6 +2,7 @@ import { Component, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TableModule } from 'primeng/table';
 import { ForecastDetail } from '../../shared/models/forecastDetail';
+import { ForecastMatchComponent } from '../../shared/forecast-match.component';
 
 /**
  * The forecasts of one league in a table: the home team first, the forecast team in bold.
@@ -9,7 +10,7 @@ import { ForecastDetail } from '../../shared/models/forecastDetail';
 @Component({
     selector: 'app-forecast-table',
     standalone: true,
-    imports: [CommonModule, TableModule],
+    imports: [CommonModule, TableModule, ForecastMatchComponent],
     template: `
         <p-table [value]="details()" [tableStyle]="{ 'min-width': '38rem' }" size="small" [rowHover]="true">
             <ng-template #header>
@@ -23,13 +24,7 @@ import { ForecastDetail } from '../../shared/models/forecastDetail';
             <ng-template #body let-detail>
                 <tr>
                     <td>{{ detail.nextMatchDate | date: 'dd/MM/yyyy' }}</td>
-                    <td>
-                        @if (detail.nextMatchHomeTeam === detail.team) {
-                            <span class="font-bold">{{ detail.team }}</span> - {{ detail.opponent }}
-                        } @else {
-                            {{ detail.opponent }} - <span class="font-bold">{{ detail.team }}</span>
-                        }
-                    </td>
+                    <td><app-forecast-match [detail]="detail" /></td>
                     <td class="text-right! text-muted-color whitespace-nowrap">{{ breakdown(detail) }}</td>
                     <td class="text-right! whitespace-nowrap">
                         @if (detail.calculationHtml) {

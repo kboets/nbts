@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * This rule calculates points based on the rank of the opponent team.
+ * The rank is the one of the round in which the match was played, see {@link #getOpponentRankFromMatch}.
  * If the team wins or draws, the points awarded are equal to the amount of teams minus the rank of the opponent team.
  * ex if there are 20 teams and the opponent is ranked 5th, the team will get 15 points.
  * If the team loses, the points deducted are equal to the rank of the opponent team.
@@ -38,13 +39,12 @@ public class OpponentRankRule implements PointsCalculationRule {
         return match.homeTeamHasLost() || !match.homeTeamHasWon() ? totalTeams - opponentRank : -opponentRank;
     }
 
+    /**
+     * The rank of the opponent in the round of the match, see {@link CalculationContext#rankOf}.
+     * @return the rank, or 0 when the opponent is in none of the stored standings
+     */
     static int getOpponentRankFromMatch(Result match, CalculationContext context) {
         String opponentTeam = match.awayTeam().equals(context.team()) ? match.homeTeam() : match.awayTeam();
-        for (var standing : context.standings()) {
-            if (standing.teamName().equals(opponentTeam)) {
-                return standing.rank();
-            }
-        }
-        return 0;
+        return context.rankOf(opponentTeam, match.round()).orElse(0);
     }
 }
