@@ -2,6 +2,8 @@ package boets.be.nbts.forecasts.web;
 
 import boets.be.nbts.forecasts.domain.ForecastService;
 import boets.be.nbts.forecasts.domain.models.Forecast;
+import boets.be.nbts.forecasts.ingestion.MissingForecastService;
+import boets.be.nbts.forecasts.ingestion.MissingForecasts;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -9,6 +11,7 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,6 +25,7 @@ import java.util.List;
 public class ForecastController {
 
     private final ForecastService forecastService;
+    private final MissingForecastService missingForecastService;
 
     @GetMapping("/forecasts/{leagueId}/{round}/{season}")
     public ResponseEntity<List<Forecast>> getForecasts(@PathVariable int leagueId, @PathVariable int round, @PathVariable int season) {
@@ -64,6 +68,15 @@ public class ForecastController {
         log.debug("Getting next round forecasts, page: {}, size: {}, minPoints: {}", page, size, minPoints);
         return ResponseEntity.ok(new PagedModel<>(
                 forecastService.getNextRoundForecasts(minPoints, pageRequest(page, size))));
+    }
+
+    /**
+     * Calculate the forecasts of past rounds that were never forecasted, for all selected leagues. Only runs when
+     * called; forecasts that are already stored are not changed.
+     */
+    @PostMapping("/forecasts/missing")
+    public ResponseEntity<List<MissingForecasts>> calculateMissingForecasts() {
+        return ResponseEntity.ok(missingForecastService.calculateMissingForecasts());
     }
 
     private static PageRequest pageRequest(int page, int size) {

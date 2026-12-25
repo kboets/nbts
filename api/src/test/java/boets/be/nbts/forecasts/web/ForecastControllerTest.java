@@ -3,6 +3,8 @@ package boets.be.nbts.forecasts.web;
 import boets.be.nbts.forecasts.domain.ForecastService;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastDetail;
+import boets.be.nbts.forecasts.ingestion.MissingForecastService;
+import boets.be.nbts.forecasts.ingestion.MissingForecasts;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
@@ -16,6 +18,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 import java.time.LocalDate;
 import java.util.List;
 
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @WebMvcTest(ForecastController.class)
@@ -27,6 +30,26 @@ class ForecastControllerTest {
 
     @MockitoBean
     private ForecastService forecastService;
+
+    @MockitoBean
+    private MissingForecastService missingForecastService;
+
+    @Test
+    void calculatesTheMissingForecastsOnlyOnPost() {
+        when(missingForecastService.calculateMissingForecasts()).thenReturn(List.of(
+                new MissingForecasts(113, "Allsvenskan", 2026, List.of(8, 9), List.of(1), null)));
+
+        restTestClient.get().uri("/api/forecasts/missing").exchange().expectStatus().is4xxClientError();
+        verifyNoInteractions(missingForecastService);
+
+        restTestClient.post().uri("/api/forecasts/missing")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[0].leagueId").isEqualTo(113)
+                .jsonPath("$[0].calculatedRounds[1]").isEqualTo(9)
+                .jsonPath("$[0].skippedRounds[0]").isEqualTo(1);
+    }
 
     @Test
     void returnsOneCombinedHtmlStringInForecastDetail() {
