@@ -1,4 +1,6 @@
 import {Component, computed, inject, OnInit, signal} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {ActivatedRoute, Router} from '@angular/router';
 import {FormsModule} from '@angular/forms';
 import {CommonModule} from '@angular/common';
 import {TabsModule} from 'primeng/tabs';
@@ -42,6 +44,8 @@ export class ResultsComponent implements OnInit {
     private leagueStore = inject(LeagueStore);
     private resultService = inject(ResultService);
     private standingService = inject(StandingService);
+    private route = inject(ActivatedRoute);
+    private router = inject(Router);
 
     // data for the selection of the league in the country tab
     public selectedLeagues = this.leaguesService.selectedLeagues;
@@ -50,6 +54,7 @@ export class ResultsComponent implements OnInit {
     // data for the result table
     public results4League = this.resultService.results;
     public results4LeagueError = this.resultService.resultsError;
+    public loadingResults = this.resultService.loadingResults;
     public selectedRound = signal<number | undefined>(undefined);
 
     // data for the standing table
@@ -80,20 +85,23 @@ export class ResultsComponent implements OnInit {
         this.countryService.getSelectedCountries().subscribe((countriesList: Country[]) => {
             this.selectedCountries.set(countriesList);
         });
-        this.resultService.resetLeagueForResult();
-        this.resultService.resetSeasonForResult();
-        this.standingService.resetLeagueForStanding();
-        this.standingService.resetSeasonForStanding();
+        // the league to show is in the url (e.g. opened from the selected competitions); without one, e.g. opened
+        // from the menu, the overview is shown
+        this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+            const leagueId = Number(params.get('league'));
+            const season = params.get('season');
+            if (leagueId && season) {
+                this.selectLeague({ leagueId, season });
+            } else {
+                this.resetSelectedLeague();
+            }
+        });
     }
 
     ngOnInit(): void {
         this.countryService.getSelectedCountries().subscribe((countriesList: Country[]) => {
             this.selectedCountries.set(countriesList);
         });
-        this.resultService.resetLeagueForResult();
-        this.resultService.resetSeasonForResult();
-        this.standingService.resetLeagueForStanding();
-        this.standingService.resetSeasonForStanding();
     }
 
     // create signal for the standing
@@ -172,7 +180,7 @@ export class ResultsComponent implements OnInit {
         this.filteredCountries = countryList.filter((country) => country.nameNL?.toLowerCase().includes(query) || country.nameEN?.toLowerCase().includes(query));
     }
 
-    selectLeague(league: League) {
+    selectLeague(league: Pick<League, 'leagueId' | 'season'>) {
         this.selectedRound.set(undefined);
         this.selectedTeam.set(undefined);
         this.resultService.selectLeagueForResult(league.leagueId);
@@ -182,6 +190,12 @@ export class ResultsComponent implements OnInit {
     }
 
     selectAnotherLeague() {
+        this.resetSelectedLeague();
+        // take the league out of the url as well
+        this.router.navigate([], { relativeTo: this.route, queryParams: {} });
+    }
+
+    private resetSelectedLeague() {
         this.selectedRound.set(undefined);
         this.selectedTeam.set(undefined);
         this.resultService.resetLeagueForResult();
