@@ -24,4 +24,9 @@ public record ForecastReview(@Id ForecastReviewId id, String leagueName, String 
                              Integer teamRank, Integer opponentRank, int forecastPoints,
                              Integer teamGoals, Integer opponentGoals, MatchOutcome outcome, Boolean success,
                              Instant reviewedAt) {
+
+    ForecastReview withRanks(Integer teamRank, Integer opponentRank) {
+        return new ForecastReview(id, leagueName, countryCode, matchId, matchDate, team, opponent, home, teamRank,
+                opponentRank, forecastPoints, teamGoals, opponentGoals, outcome, success, reviewedAt);
+    }
 }

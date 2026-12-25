@@ -1,8 +1,11 @@
 package boets.be.nbts.forecasts.review;
 
 import boets.be.nbts.forecasts.domain.ForecastRepository;
+import boets.be.nbts.forecasts.domain.MissingRanks;
+import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import boets.be.nbts.forecasts.review.ForecastReviewSummary.LeagueSummary;
 import boets.be.nbts.forecasts.review.ForecastReviewSummary.PointsRangeSummary;
+import boets.be.nbts.results.ResultForecastApi;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -19,7 +22,7 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
- * Reads the forecast reviews, for the API.
+ * Reads the forecast reviews, for the API. Ranks missing in a stored review are looked up in the stored standings.
  */
 @Service
 @RequiredArgsConstructor
@@ -36,14 +39,23 @@ public class ForecastReviewQueryService {
 
     private final ForecastReviewRepository forecastReviewRepository;
     private final ForecastRepository forecastRepository;
+    private final ResultForecastApi resultForecastApi;
 
     /**
      * The reviews that match the filter, most recent matches first.
      * The sort of the given page request is replaced by {@link #REVIEW_ORDER}.
      */
     public Page<ForecastReview> getReviews(ReviewFilter filter, Pageable pageable) {
+        MissingRanks missingRanks = new MissingRanks(resultForecastApi);
         return forecastReviewRepository.findReviews(filter,
-                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), REVIEW_ORDER));
+                        PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), REVIEW_ORDER))
+                .map(review -> withRanks(review, missingRanks));
+    }
+
+    private static ForecastReview withRanks(ForecastReview review, MissingRanks missingRanks) {
+        ForecastRound round = new ForecastRound(review.id().round(), review.id().leagueId(), review.id().season());
+        return review.withRanks(missingRanks.rank(round, review.team(), review.teamRank()),
+                missingRanks.rank(round, review.opponent(), review.opponentRank()));
     }
 
     /**
@@ -76,8 +88,10 @@ public class ForecastReviewQueryService {
                 .toList();
         boolean hasOlder = roundsPerLeague.values().stream().anyMatch(rounds -> rounds.size() > back + 1);
 
+        MissingRanks missingRanks = new MissingRanks(resultForecastApi);
         Map<ReviewedRound, List<ForecastReview>> reviewsPerRound = forecastReviewRepository.findByRounds(selected)
                 .stream()
+                .map(review -> withRanks(review, missingRanks))
                 .collect(Collectors.groupingBy(ReviewedRound::of));
         List<ReviewedRound> roundsToSkip = selected.isEmpty() ? List.of() : forecastRepository
                 .findRoundsBelowPoints(ForecastReviewService.REVIEW_MIN_POINTS, LocalDate.now()).stream()
