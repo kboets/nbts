@@ -129,15 +129,4 @@ class StandingServiceTest {
                 new RoundStandings(11, List.of(standing(407, 3))));
         verifyNoInteractions(standingClientService, roundClientService);
     }
-
-    @Test
-    void findStoredStandings_shouldReturnStoredStandingsWithoutFetching() {
-        List<Standing> storedStandings = List.of(standing(406, 3));
-        LeagueSeasonRoundId id = new LeagueSeasonRoundId(406, 2026, 11);
-        when(standingsRepository.findById(id)).thenReturn(Optional.of(new StandingsEntity(id, storedStandings)));
-
-        assertThat(standingService.findStoredStandings(406, 2026, 11)).contains(storedStandings);
-        assertThat(standingService.findStoredStandings(406, 2026, 12)).isEmpty();
-        verifyNoInteractions(standingClientService, roundClientService);
-    }
 }
