@@ -43,6 +43,11 @@ class StandingsRepositoryIntegrationTest {
                     assertThat(repository.findById(otherLeague)).contains(new StandingsEntity(otherLeague, List.of(first)));
                     assertThat(repository.findById(round9)).isEmpty();
                     assertThat(repository.count()).isEqualTo(2);
+
+                    repository.save(new StandingsEntity(round9, List.of(second)));
+                    repository.save(new StandingsEntity(new LeagueSeasonRoundId(113, 2025, 8), List.of(first)));
+                    assertThat(repository.findByLeagueIdAndSeason(113, 2026)).extracting(StandingsEntity::id)
+                            .containsExactlyInAnyOrder(round8, round9);
                 });
     }
 

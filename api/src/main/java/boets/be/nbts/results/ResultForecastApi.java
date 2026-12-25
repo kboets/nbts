@@ -1,6 +1,7 @@
 package boets.be.nbts.results;
 
 import boets.be.nbts.results.domain.models.Result;
+import boets.be.nbts.results.domain.models.RoundStandings;
 import boets.be.nbts.results.domain.models.Standing;
 
 import java.util.List;
@@ -22,4 +23,10 @@ public interface ResultForecastApi {
      * fetching them; empty when none were stored for that round
      */
     Optional<List<Standing>> findStoredStandings(int leagueId, int season, int round);
+
+    /**
+     * @return all standings stored for the league and season, ordered by round, without fetching them; rounds for
+     * which none were stored are missing
+     */
+    List<RoundStandings> findStoredStandingsPerRound(int leagueId, int season);
 }

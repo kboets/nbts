@@ -1,5 +1,6 @@
 package boets.be.nbts.results.domain;
 
+import boets.be.nbts.results.domain.models.RoundStandings;
 import boets.be.nbts.results.domain.models.Standing;
 import boets.be.nbts.results.web.StandingClient;
 import lombok.RequiredArgsConstructor;
@@ -7,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -42,6 +44,17 @@ public class StandingService {
     public Optional<List<Standing>> findStoredStandings(int league, int season, int round) {
         return standingsRepository.findById(new LeagueSeasonRoundId(league, season, round))
                 .map(StandingsEntity::standings);
+    }
+
+    /**
+     * All standings stored for a league and season, without fetching them, ordered by round. Rounds for which no
+     * standings were stored are missing.
+     */
+    public List<RoundStandings> findStoredStandingsPerRound(int league, int season) {
+        return standingsRepository.findByLeagueIdAndSeason(league, season).stream()
+                .map(entity -> new RoundStandings(entity.id().round(), entity.standings()))
+                .sorted(Comparator.comparingInt(RoundStandings::round))
+                .toList();
     }
 
     private List<Standing> getStoredOrFetchedStandings(int league, int season, int round) {

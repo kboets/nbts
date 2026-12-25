@@ -5,6 +5,7 @@ import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastDetail;
 import boets.be.nbts.leagues.domain.models.ForecastLeague;
 import boets.be.nbts.results.domain.models.Result;
+import boets.be.nbts.results.domain.models.RoundStandings;
 import boets.be.nbts.results.domain.models.Standing;
 import org.junit.jupiter.api.Test;
 
@@ -34,7 +35,8 @@ class ForecastCalculatorTest {
         Standing standing = new Standing(1, 2026, 3, "B", 2, 0, 0, 0, 0, 0, LocalDate.of(2026, 1, 1));
 
         Forecast forecast = new ForecastCalculator(engine).calculate(LEAGUE, List.of(
-                new CalculationContext(18, "A", "C", 0, 0, next, List.of(previous, away), List.of(standing))));
+                new CalculationContext(18, "A", "C", 0, 0, next, List.of(previous, away),
+                        List.of(new RoundStandings(1, List.of(standing))))));
 
         assertThat(forecast.leagueName()).isEqualTo("League");
         assertThat(forecast.countryCode()).isEqualTo("BE");

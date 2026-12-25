@@ -149,7 +149,7 @@ public class ForecastService {
 
     /**
      * Prepare the data for forecasting by extracting the last 6 results for each team and the next match for each team.
-     * @param rawData - ForecastRawData containing the results and standings for a specific league
+     * @param rawData - ForecastRawData containing the results and standings per round for a specific league
      * @return List of CalculationContext objects containing the prepared data for forecasting
      */
     public List<CalculationContext> prepareDataForForecasting(ForecastRawData rawData) {
@@ -194,7 +194,7 @@ public class ForecastService {
                 continue;
             }
             if (lastResults.size() >= 6) {
-                CalculationContext calculationContext = new CalculationContext(teams.size(), team, opponent, teamScore, opponentScore, nextMatch, lastResults, rawData.standings());
+                CalculationContext calculationContext = new CalculationContext(teams.size(), team, opponent, teamScore, opponentScore, nextMatch, lastResults, rawData.standingsPerRound());
                 calculationContexts.add(calculationContext);
             }
         }

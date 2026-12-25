@@ -1,14 +1,18 @@
 package boets.be.nbts.forecasts.domain.calculator;
 
 import boets.be.nbts.results.domain.models.Result;
-import boets.be.nbts.results.domain.models.Standing;
+import boets.be.nbts.results.domain.models.RoundStandings;
 
 import java.util.List;
 
-public record CalculationContext(int totalTeams, String team, String opponent, int teamScore, int opponentRankScore, Result nextMatch, List<Result> previousResults, List<Standing> standings, String calculationHtml) {
+/**
+ * @param standingsPerRound - all standings stored for the season, including those for the round to forecast; used to
+ *                            rank the opponents of the previous matches
+ */
+public record CalculationContext(int totalTeams, String team, String opponent, int teamScore, int opponentRankScore, Result nextMatch, List<Result> previousResults, List<RoundStandings> standingsPerRound, String calculationHtml) {
 
-    public CalculationContext(int totalTeams, String team, String opponent, int teamScore, int opponentRankScore, Result nextMatch, List<Result> previousResults, List<Standing> standings) {
-        this(totalTeams, team, opponent, teamScore, opponentRankScore, nextMatch, previousResults, standings, "");
+    public CalculationContext(int totalTeams, String team, String opponent, int teamScore, int opponentRankScore, Result nextMatch, List<Result> previousResults, List<RoundStandings> standingsPerRound) {
+        this(totalTeams, team, opponent, teamScore, opponentRankScore, nextMatch, previousResults, standingsPerRound, "");
     }
 
     public CalculationContext withTeamScore(int teamScore) {
@@ -20,7 +24,7 @@ public record CalculationContext(int totalTeams, String team, String opponent, i
                 opponentRankScore,
                 nextMatch,
                 previousResults,
-                standings,
+                standingsPerRound,
                 calculationHtml
         );
     }
@@ -34,13 +38,13 @@ public record CalculationContext(int totalTeams, String team, String opponent, i
                 opponentRankScore + this.opponentRankScore,
                 nextMatch,
                 previousResults,
-                standings,
+                standingsPerRound,
                 calculationHtml
         );
     }
 
     public CalculationContext withCalculationHtml(String calculationHtml) {
         return new CalculationContext(totalTeams, team, opponent, teamScore, opponentRankScore,
-                nextMatch, previousResults, standings, calculationHtml);
+                nextMatch, previousResults, standingsPerRound, calculationHtml);
     }
 }

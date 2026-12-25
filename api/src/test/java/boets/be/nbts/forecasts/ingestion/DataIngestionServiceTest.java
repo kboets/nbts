@@ -6,9 +6,11 @@ import boets.be.nbts.leagues.LeagueForecastApi;
 import boets.be.nbts.leagues.domain.models.ForecastLeague;
 import boets.be.nbts.results.ResultForecastApi;
 import boets.be.nbts.results.domain.models.Result;
+import boets.be.nbts.results.domain.models.RoundStandings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.context.PayloadApplicationEvent;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.transaction.support.SimpleTransactionStatus;
@@ -24,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -175,12 +178,18 @@ class DataIngestionServiceTest {
         when(results.getResultsForForecasting(1, 2026)).thenReturn(List.of(played, upcoming));
         when(results.getCurrentRound(1, 2026)).thenReturn(Optional.of(played));
         when(results.getStandingsForForecasting(1, 2026, 12)).thenReturn(List.of());
+        List<RoundStandings> standingsPerRound = List.of(new RoundStandings(11, List.of()));
+        when(results.findStoredStandingsPerRound(1, 2026)).thenReturn(standingsPerRound);
 
         service.triggerDataIngestion();
 
         assertThat(events).containsExactly(new ForecastCollectedEvent(
-                List.of(new ForecastRawData(league, List.of(played, upcoming), List.of(), 12))));
+                List.of(new ForecastRawData(league, List.of(played, upcoming), standingsPerRound, 12))));
         verify(results, never()).getStandingsForForecasting(1, 2026, 11);
+        // the standings for the round to forecast must be stored before all stored standings are read
+        InOrder inOrder = inOrder(results);
+        inOrder.verify(results).getStandingsForForecasting(1, 2026, 12);
+        inOrder.verify(results).findStoredStandingsPerRound(1, 2026);
     }
 
     @Test

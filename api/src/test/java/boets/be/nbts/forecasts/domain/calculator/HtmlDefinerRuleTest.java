@@ -1,6 +1,7 @@
 package boets.be.nbts.forecasts.domain.calculator;
 
 import boets.be.nbts.results.domain.models.Result;
+import boets.be.nbts.results.domain.models.RoundStandings;
 import boets.be.nbts.results.domain.models.Standing;
 import org.junit.jupiter.api.Test;
 
@@ -63,7 +64,7 @@ class HtmlDefinerRuleTest {
         Result next = result("Team A", "Next", false, false);
         CalculationContext context = new CalculationContext(18, "Team A", "Next", 0, 0, next,
                 List.of(result("Team A", "B", true, false), result("B", "Team A", true, false)),
-                List.of(standing("B", 3)));
+                List.of(new RoundStandings(1, List.of(standing("B", 3)))));
         PointsCalculationEngine engine = new PointsCalculationEngine(List.of(
                 new BaseMatchResultRule(), new OpponentRankRule(), new BoosterRule(),
                 new NextMatchRule(), new HtmlDefinerRule()));
@@ -181,7 +182,8 @@ class HtmlDefinerRuleTest {
     }
 
     private CalculationContext context(List<Result> results, List<Standing> standings) {
-        return new CalculationContext(18, "Team A", "Next", 7, 0, null, results, standings);
+        return new CalculationContext(18, "Team A", "Next", 7, 0, null, results,
+                List.of(new RoundStandings(1, standings)));
     }
 
     private Result result(String home, String away, boolean won, boolean lost) {
