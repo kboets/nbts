@@ -58,6 +58,42 @@ class ForecastCalculatorTest {
     }
 
     @Test
+    void keepsTheRankOfBothTeamsInTheRoundOfTheNextMatch() {
+        PointsCalculationEngine engine = mock(PointsCalculationEngine.class);
+        when(engine.calculateTotalPoints(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        Result next = new Result(2, "League", "A", "B", null, null,
+                LocalDate.of(2026, 1, 8), "NS", false, false, 12, true);
+        List<RoundStandings> standingsPerRound = List.of(
+                new RoundStandings(11, List.of(standing("A", 4), standing("B", 9))),
+                new RoundStandings(12, List.of(standing("A", 3), standing("B", 10))));
+
+        var details = new ForecastCalculator(engine).calculate(LEAGUE, List.of(
+                new CalculationContext(18, "A", "B", 0, 0, next, List.of(), standingsPerRound),
+                new CalculationContext(18, "B", "A", 0, 0, next, List.of(), standingsPerRound))).forecastDetails();
+
+        assertThat(details).extracting(ForecastDetail::teamRank).containsExactly(3, 10);
+        assertThat(details).extracting(ForecastDetail::opponentRank).containsExactly(10, 3);
+    }
+
+    @Test
+    void keepsNoRankOfATeamWithoutStandings() {
+        PointsCalculationEngine engine = mock(PointsCalculationEngine.class);
+        when(engine.calculateTotalPoints(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        Result next = new Result(2, "League", "A", "B", null, null,
+                LocalDate.of(2026, 1, 8), "NS", false, false, 12, true);
+
+        var details = new ForecastCalculator(engine).calculate(LEAGUE, List.of(
+                new CalculationContext(18, "A", "B", 0, 0, next, List.of(), List.of()))).forecastDetails();
+
+        assertThat(details.getFirst().teamRank()).isNull();
+        assertThat(details.getFirst().opponentRank()).isNull();
+    }
+
+    private static Standing standing(String team, int rank) {
+        return new Standing(1, 2026, rank, team, 0, 0, 0, 0, 0, 0, LocalDate.of(2026, 1, 1));
+    }
+
+    @Test
     void subtractsEachOpponentsOwnPointsAfterBothScoresAreCalculated() {
         PointsCalculationEngine engine = mock(PointsCalculationEngine.class);
         when(engine.calculateTotalPoints(any())).thenAnswer(invocation -> invocation.getArgument(0));

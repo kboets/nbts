@@ -3,9 +3,13 @@ package boets.be.nbts.forecasts.domain;
 import boets.be.nbts.forecasts.ingestion.ForecastRawData;
 import boets.be.nbts.forecasts.domain.calculator.CalculationContext;
 import boets.be.nbts.forecasts.domain.models.Forecast;
+import boets.be.nbts.forecasts.domain.models.ForecastDetail;
 import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import boets.be.nbts.leagues.domain.models.ForecastLeague;
+import boets.be.nbts.results.ResultForecastApi;
 import boets.be.nbts.results.domain.models.Result;
+import boets.be.nbts.results.domain.models.RoundStandings;
+import boets.be.nbts.results.domain.models.Standing;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -18,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDate;
@@ -31,7 +36,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,6 +49,9 @@ class ForecastServiceTest {
 
     @Mock
     private ForecastCalculator forecastCalculator;
+
+    @Mock
+    private ResultForecastApi resultForecastApi;
 
     @InjectMocks
     private ForecastService forecastService;
@@ -66,10 +76,72 @@ class ForecastServiceTest {
     @Test
     void getNextRoundForecasts_shouldOnlyAskForMatchesFromTodayWithTheMinimumPoints() {
         PageRequest pageRequest = PageRequest.of(0, 20);
-        Page<Forecast> page = Page.empty(pageRequest);
+        Page<RoundForecastDetail> page = new PageImpl<>(List.of(
+                new RoundForecastDetail(new ForecastRound(7, 1, 2026), "Allsvenskan", "SE", forecastDetail("A", "B", 2, 15))),
+                pageRequest, 1);
         when(forecastRepository.findNextRoundForecastDetails(LocalDate.now(), 100, pageRequest)).thenReturn(page);
 
-        assertThat(forecastService.getNextRoundForecasts(100, pageRequest)).isSameAs(page);
+        assertThat(forecastService.getNextRoundForecasts(100, pageRequest)).isEqualTo(new PageImpl<>(List.of(
+                new Forecast("Allsvenskan", "SE", 7, List.of(forecastDetail("A", "B", 2, 15)))), pageRequest, 1));
+        // both ranks are stored: no need to look them up
+        verifyNoInteractions(resultForecastApi);
+    }
+
+    @Test
+    void pagedForecasts_shouldLookUpMissingRanksInTheStandingsOfTheirLeagueAndSeason() {
+        PageRequest pageRequest = PageRequest.of(0, 20);
+        Page<RoundForecastDetail> page = new PageImpl<>(List.of(
+                new RoundForecastDetail(new ForecastRound(7, 1, 2026), "Allsvenskan", "SE", forecastDetail("A", "B", null, null)),
+                new RoundForecastDetail(new ForecastRound(8, 1, 2026), "Allsvenskan", "SE", forecastDetail("B", "A", null, null)),
+                new RoundForecastDetail(new ForecastRound(7, 2, 2025), "Other", "NL", forecastDetail("A", "B", null, null))),
+                pageRequest, 3);
+        when(forecastRepository.findForecastDetailsAbovePoints(100, pageRequest)).thenReturn(page);
+        when(forecastRepository.findHighestForecastDetailPerRound(pageRequest)).thenReturn(page);
+        when(forecastRepository.findNextRoundForecastDetails(LocalDate.now(), null, pageRequest)).thenReturn(page);
+        when(resultForecastApi.findStoredStandingsPerRound(1, 2026)).thenReturn(List.of(
+                standings(7, "A", "B"), standings(8, "B", "A")));
+        when(resultForecastApi.findStoredStandingsPerRound(2, 2025)).thenReturn(List.of(standings(6, "X", "Y", "B")));
+
+        for (Page<Forecast> forecasts : List.of(forecastService.getTopForecasts(pageRequest),
+                forecastService.getHighestForecastPerRound(pageRequest),
+                forecastService.getNextRoundForecasts(null, pageRequest))) {
+            assertThat(forecasts.getTotalElements()).isEqualTo(3);
+            assertThat(forecasts.getContent()).containsExactly(
+                    new Forecast("Allsvenskan", "SE", 7, List.of(forecastDetail("A", "B", 1, 2))),
+                    new Forecast("Allsvenskan", "SE", 8, List.of(forecastDetail("B", "A", 1, 2))),
+                    // closest stored round; a team that is in none of the standings has no rank
+                    new Forecast("Other", "NL", 7, List.of(forecastDetail("A", "B", null, 3))));
+        }
+        // once per request for a league and season, not once per forecast
+        verify(resultForecastApi, times(3)).findStoredStandingsPerRound(1, 2026);
+    }
+
+    @Test
+    void getForecasts_shouldLookUpOnlyMissingRanks() {
+        ForecastRound round = new ForecastRound(7, 1, 2026);
+        when(forecastRepository.findById(round)).thenReturn(Optional.of(new ForecastEntity(round, List.of(
+                new Forecast("Allsvenskan", "SE", 7, List.of(
+                        forecastDetail("A", "B", null, null), forecastDetail("B", "A", 9, null)))))));
+        when(resultForecastApi.findStoredStandingsPerRound(1, 2026)).thenReturn(List.of(standings(7, "A", "B")));
+
+        assertThat(forecastService.getForecasts(1, 7, 2026)).containsExactly(new Forecast("Allsvenskan", "SE", 7,
+                List.of(forecastDetail("A", "B", 1, 2), forecastDetail("B", "A", 9, 1))));
+        // looking up does not change what is stored
+        verify(forecastRepository, never()).save(any());
+    }
+
+    private static ForecastDetail forecastDetail(String team, String opponent, Integer teamRank, Integer opponentRank) {
+        return new ForecastDetail(LocalDate.of(2026, 1, 7), team, team, opponent, 0, 0, 170, 10, 160, "<p></p>", 501,
+                teamRank, opponentRank);
+    }
+
+    /** Standings with the teams in the given order: the first one is ranked 1st. */
+    private static RoundStandings standings(int round, String... teams) {
+        List<Standing> standings = new ArrayList<>();
+        for (String team : teams) {
+            standings.add(new Standing(1, 2026, standings.size() + 1, team, 0, 0, 0, 0, 0, 0, LocalDate.of(2026, 1, 1)));
+        }
+        return new RoundStandings(round, standings);
     }
 
     private Result createResult(int id, String homeTeam, String awayTeam, int round, LocalDate matchDate, boolean isCurrent) {

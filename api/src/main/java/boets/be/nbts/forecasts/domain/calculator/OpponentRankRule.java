@@ -1,14 +1,8 @@
 package boets.be.nbts.forecasts.domain.calculator;
 
 import boets.be.nbts.results.domain.models.Result;
-import boets.be.nbts.results.domain.models.RoundStandings;
-import boets.be.nbts.results.domain.models.Standing;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * This rule calculates points based on the rank of the opponent team.
@@ -46,25 +40,11 @@ public class OpponentRankRule implements PointsCalculationRule {
     }
 
     /**
-     * The rank of the opponent in the standings stored for the round of the match. When none are stored for that round
-     * (or the opponent is not in them), the standings of the closest round are used; of two equally close rounds the
-     * earlier one, as it does not contain the result of the match itself.
+     * The rank of the opponent in the round of the match, see {@link CalculationContext#rankOf}.
      * @return the rank, or 0 when the opponent is in none of the stored standings
      */
     static int getOpponentRankFromMatch(Result match, CalculationContext context) {
         String opponentTeam = match.awayTeam().equals(context.team()) ? match.homeTeam() : match.awayTeam();
-        return context.standingsPerRound().stream()
-                .sorted(Comparator.comparingInt((RoundStandings stored) -> Math.abs(stored.round() - match.round()))
-                        .thenComparingInt(RoundStandings::round))
-                .flatMap(stored -> findRank(opponentTeam, stored.standings()).stream())
-                .findFirst()
-                .orElse(0);
-    }
-
-    private static Optional<Integer> findRank(String team, List<Standing> standings) {
-        return standings.stream()
-                .filter(standing -> standing.teamName().equals(team))
-                .map(Standing::rank)
-                .findFirst();
+        return context.rankOf(opponentTeam, match.round()).orElse(0);
     }
 }

@@ -5,6 +5,7 @@ import boets.be.nbts.forecasts.domain.ForecastRepository;
 import boets.be.nbts.forecasts.domain.ForecastService;
 import boets.be.nbts.forecasts.ingestion.ForecastRawData;
 import boets.be.nbts.leagues.domain.models.ForecastLeague;
+import boets.be.nbts.results.ResultForecastApi;
 import boets.be.nbts.results.domain.models.Result;
 import boets.be.nbts.results.domain.models.RoundStandings;
 import boets.be.nbts.results.domain.models.Standing;
@@ -72,7 +73,8 @@ class OpponentRankRuleTest {
         ForecastRawData rawData = new ForecastRawData(new ForecastLeague(1, "League", 2026, "BE"), results,
                 standingsPerRound, 7);
 
-        assertThat(new ForecastService(mock(ForecastRepository.class), mock(ForecastCalculator.class))
+        assertThat(new ForecastService(mock(ForecastRepository.class), mock(ForecastCalculator.class),
+                mock(ResultForecastApi.class))
                 .prepareDataForForecasting(rawData))
                 .hasSize(2)
                 .allSatisfy(context -> assertThat(context.standingsPerRound()).isEqualTo(standingsPerRound));

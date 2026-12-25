@@ -14,7 +14,7 @@ describe('RecentSalesWidget next round forecasts', () => {
         content: [
             {
                 leagueName: 'Jupiler Pro League', countryCode: 'BE', round: 12,
-                forecastDetails: [{ team: 'Gent', opponent: 'SK Beveren', nextMatchHomeTeam: 'SK Beveren',
+                forecastDetails: [{ team: 'Gent', opponent: 'SK Beveren', teamRank: 3, opponentRank: 14, nextMatchHomeTeam: 'SK Beveren',
                     nextMatchDate: '2026-12-20', totalPoints: 137, calculationHtml: '<p>Calculation Gent</p>' }]
             },
             {
@@ -49,11 +49,11 @@ describe('RecentSalesWidget next round forecasts', () => {
         expect(rows[0].cells[0].textContent).toContain('Jupiler Pro League');
         expect(rows[0].cells[0].textContent).toContain('Ronde 12');
         // away team: home team first, forecast team in bold
-        expect(rows[0].cells[1].textContent?.replace(/\s+/g, ' ').trim()).toBe('SK Beveren - Gent');
-        expect(rows[0].cells[1].querySelector('strong')?.textContent).toBe('Gent');
+        expect(rows[0].cells[1].textContent?.replace(/\s+/g, ' ').trim()).toBe('SK Beveren (14) - Gent (3)');
+        expect(rows[0].cells[1].querySelector('.font-bold')?.textContent).toBe('Gent');
         expect(rows[0].cells[2].textContent?.trim()).toBe('20/12/2026');
         expect(rows[0].cells[3].textContent?.trim()).toBe('137');
-        expect(rows[1].cells[1].querySelector('strong')?.textContent).toBe('Ajax');
+        expect(rows[1].cells[1].querySelector('.font-bold')?.textContent).toBe('Ajax');
         expect(fixture.componentInstance.totalRecords()).toBe(12);
         // the total is shared with the stats widget
         expect(TestBed.inject(NextForecastsStore).total()).toBe(12);
