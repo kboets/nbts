@@ -26,11 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class DataIngestionServiceTest {
 
@@ -49,7 +45,7 @@ class DataIngestionServiceTest {
         context.registerBean(LeagueForecastApi.class, () -> leagues);
         context.registerBean(ResultForecastApi.class, () -> results);
         context.registerBean(ForecastService.class, () -> forecastService);
-        context.registerBean(TransactionOperations.class, () -> transactionRecorder());
+        context.registerBean(TransactionOperations.class, this::transactionRecorder);
         context.registerBean("otherExecutor", Executor.class, () -> Runnable::run);
         context.register(ForecastIngestionExecutorConfiguration.class, DataIngestionService.class);
         context.addApplicationListener(event -> {
