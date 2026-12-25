@@ -4,7 +4,12 @@
             <div style="color: red" class="alert alert-danger">{{ selectedLeaguesError() }}</div>
         </div>
     }
-    @if (!hasResults4League()) {
+    @if (results4LeagueError()) {
+        <p class="text-red-500">{{ results4LeagueError() }}</p>
+    }
+    @if (loadingResults()) {
+        <p>Resultaten laden...</p>
+    } @else if (!hasResults4League()) {
         <!-- select the league from the list -->
         <div class="justify-left items-center p-1">
             <p-autocomplete
