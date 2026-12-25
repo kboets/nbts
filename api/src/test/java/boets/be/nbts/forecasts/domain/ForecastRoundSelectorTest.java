@@ -79,6 +79,28 @@ class ForecastRoundSelectorTest {
         assertThat(ForecastRoundSelector.findRoundToForecast(results, 10)).hasValue(11);
     }
 
+    @Test
+    void findsThePastRounds() {
+        List<Result> results = List.of(
+                match(1, 9, "FT"), match(2, 9, "NS"), // the second match was postponed and has a new date
+                match(3, 10, "FT"), match(4, 10, "PST"),
+                match(5, 11, "CANC"),
+                match(6, 12, "FT"), match(7, 12, "NS"),
+                match(8, 13, "NS"),
+                match(9, 20, "FT"), match(10, 20, "NS")); // brought forward
+
+        assertThat(ForecastRoundSelector.findPastRounds(results, 12)).containsExactly(9, 10);
+        // without a current round: only the rounds played completely
+        assertThat(ForecastRoundSelector.findPastRounds(results, 0)).containsExactly(10);
+        assertThat(ForecastRoundSelector.findPastRounds(null, 12)).isEmpty();
+    }
+
+    @Test
+    void theCurrentRoundIsInThePastOnceItHasBeenPlayed() {
+        assertThat(ForecastRoundSelector.findPastRounds(List.of(match(1, 10, "FT"), match(2, 10, "FT")), 10))
+                .containsExactly(10);
+    }
+
     private static Result match(int id, int round, String status) {
         return new Result(id, "League", "Home " + id, "Away " + id, null, null,
                 LocalDate.of(2026, 1, 1).plusDays(round), status, false, false, round, false);

@@ -8,6 +8,20 @@ score. When the opponent's score for the same fixture is available,
 `totalOpponentPoints` is null and `totalPoints` remains the team's own score.
 Previously stored forecasts are not automatically recalculated.
 
+### Missing forecasts of past rounds
+
+A round is only forecasted automatically before it starts. To calculate the
+forecasts of past rounds that were missed, for the selected leagues in their
+current season, trigger it manually (port 8080 when the API runs locally):
+
+```powershell
+Invoke-RestMethod -Method Post http://localhost:8090/nbts/api/forecasts/missing
+```
+
+The response lists the calculated and skipped rounds per league. Only results
+from before the match are used, with the opponents' ranks from the closest stored
+standings. Existing forecasts are not changed, so it can be repeated.
+
 ## Docker and local development
 
 Create a `.env` file in the project root with the existing `DB_USERNAME`,

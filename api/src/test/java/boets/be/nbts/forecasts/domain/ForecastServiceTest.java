@@ -232,6 +232,23 @@ class ForecastServiceTest {
     }
 
     @Test
+    void prepareDataForForecasting_shouldOnlyUseResultsFromBeforeAMatchThatHasBeenPlayed() {
+        List<Result> results = new ArrayList<>(leagueInRoundSeven("FT").results());
+        // A - C of round 3 was postponed until after round 7; A also played at home in round 0
+        results.removeIf(result -> result.resultId() == 5);
+        results.add(createResult(5, "A", "C", 3, LocalDate.of(2026, 1, 9), false));
+        results.add(createResult(50, "A", "D", 0, LocalDate.of(2025, 12, 31), false));
+
+        CalculationContext context = forecastService.prepareDataForForecasting(
+                        new ForecastRawData(new ForecastLeague(1, "Allsvenskan", 2026, "SE"), results, List.of(), 7))
+                .stream().filter(candidate -> candidate.team().equals("A")).findFirst().orElseThrow();
+
+        // neither the match of round 7 itself (100) nor the postponed match (5)
+        assertThat(context.previousResults()).extracting(Result::resultId).containsExactly(10, 1, 50, 11, 7, 4);
+        assertThat(context.nextMatch().resultId()).isEqualTo(NEXT_MATCH_ID);
+    }
+
+    @Test
     void forecastRound_shouldCalculateAndStoreTheForecastOfTheCurrentRound() {
         ForecastRawData rawData = leagueInRoundSeven("NS");
         Forecast forecast = new Forecast("Allsvenskan", "SE", 7, List.of());

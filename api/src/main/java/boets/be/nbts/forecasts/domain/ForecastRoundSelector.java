@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
@@ -52,6 +53,30 @@ public final class ForecastRoundSelector {
         }
         // every round from the current round on has been played: the season is over
         return OptionalInt.empty();
+    }
+
+    /**
+     * The rounds that are in the past: rounds before the current round, and the current round itself once it has been
+     * played completely. A match of such a round may still have to be played (postponed and given a new date).
+     * A round without any started match is not in the past, and neither is a later round of which a match has been
+     * brought forward.
+     * @param results      - all results of a league and season
+     * @param currentRound - the current round according to the API, or 0 when unknown: only rounds that have been
+     *                     played completely are then in the past
+     * @return the past rounds, in order
+     */
+    public static List<Integer> findPastRounds(List<Result> results, int currentRound) {
+        if (results == null) {
+            return List.of();
+        }
+        return results.stream()
+                .collect(Collectors.groupingBy(Result::round, TreeMap::new, Collectors.toList()))
+                .entrySet().stream()
+                .filter(round -> round.getValue().stream().anyMatch(ForecastRoundSelector::hasStarted))
+                .filter(round -> round.getKey() < currentRound
+                        || round.getValue().stream().allMatch(ForecastRoundSelector::isPlayedOrCalledOff))
+                .map(Map.Entry::getKey)
+                .toList();
     }
 
     /**
