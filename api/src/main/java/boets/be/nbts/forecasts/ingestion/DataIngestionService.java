@@ -110,8 +110,11 @@ public class DataIngestionService {
             log.debug("[FORECASTS] Forecast already calculated for league {} and round {}, nothing to publish", league.name(), round);
             return null;
         }
-        // standings stored for the round to forecast, so they are fetched again once the previous round has been played
-        var standings = resultForecastApi.getStandingsForForecasting(league.leagueId(), league.season(), round);
-        return new ForecastRawData(league, results, standings, round);
+        // makes sure the standings for the round to forecast are stored: they are fetched again once the previous round
+        // has been played. They are read below, together with the standings of the earlier rounds
+        resultForecastApi.getStandingsForForecasting(league.leagueId(), league.season(), round);
+        // all stored standings, to rank the opponents at the time of the previous matches
+        var standingsPerRound = resultForecastApi.findStoredStandingsPerRound(league.leagueId(), league.season());
+        return new ForecastRawData(league, results, standingsPerRound, round);
     }
 }

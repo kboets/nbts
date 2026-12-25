@@ -35,7 +35,8 @@ public class ForecastCalculator {
             ForecastDetail detail = new ForecastDetail(resultContext.nextMatch().matchDate(), resultContext.nextMatch().homeTeam(),
                     resultContext.team(), resultContext.opponent(), resultContext.teamScore(), resultContext.opponentRankScore(),
                     totalOwnPoints, null, totalOwnPoints, resultContext.calculationHtml(),
-                    resultContext.nextMatch().resultId());
+                    resultContext.nextMatch().resultId(), rankInNextRound(resultContext, resultContext.team()),
+                    rankInNextRound(resultContext, resultContext.opponent()));
             detailsByMatch.add(new ForecastForMatch(resultContext.nextMatch().resultId(), detail));
         }
 
@@ -44,6 +45,10 @@ public class ForecastCalculator {
             forecastDetails.add(withOpponentPoints(forecastForMatch, detailsByMatch));
         }
         return new Forecast(league.name(), league.countryCode(), contexts.getFirst().nextMatch().round(), forecastDetails);
+    }
+
+    private static Integer rankInNextRound(CalculationContext context, String team) {
+        return context.rankOf(team, context.nextMatch().round()).orElse(null);
     }
 
     private static ForecastDetail withOpponentPoints(ForecastForMatch forecastForMatch, List<ForecastForMatch> detailsByMatch) {

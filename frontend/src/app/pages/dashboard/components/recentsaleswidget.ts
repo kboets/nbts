@@ -11,6 +11,7 @@ import {ForecastService} from '@/app/pages/service/forecast.service';
 import {HttpErrorService} from '@/app/pages/service/http-error.service';
 import {Forecast} from '@/app/pages/shared/models/forecast';
 import {ForecastDetail} from '@/app/pages/shared/models/forecastDetail';
+import {ForecastMatchComponent} from '@/app/pages/shared/forecast-match.component';
 import {Page} from '@/app/pages/shared/models/page';
 import {NextForecastsStore} from '@/app/pages/service/next-forecasts.store';
 import {minPointsOptions} from '@/app/pages/shared/min-points-options';
@@ -29,7 +30,7 @@ export interface NextForecastRow extends ForecastDetail {
 @Component({
     standalone: true,
     selector: 'app-recent-sales-widget',
-    imports: [CommonModule, FormsModule, TableModule, SelectModule, DialogModule],
+    imports: [CommonModule, FormsModule, TableModule, SelectModule, DialogModule, ForecastMatchComponent],
     template: `<div class="card mb-8!">
         <div class="flex items-center justify-between gap-4 mb-4">
             <div class="font-semibold text-xl">Volgende voorspellingen</div>
@@ -72,11 +73,7 @@ export interface NextForecastRow extends ForecastDetail {
                         <div class="text-muted-color text-sm">{{ row.countryCode }} · Ronde {{ row.round }}</div>
                     </td>
                     <td style="min-width: 12rem;">
-                        @if (row.nextMatchHomeTeam === row.team) {
-                            <strong>{{ row.team }}</strong> - {{ row.opponent }}
-                        } @else {
-                            {{ row.opponent }} - <strong>{{ row.team }}</strong>
-                        }
+                        <app-forecast-match [detail]="row" />
                     </td>
                     <td style="min-width: 6rem;">{{ row.nextMatchDate | date: 'dd/MM/yyyy' }}</td>
                     <td class="text-right font-semibold whitespace-nowrap">

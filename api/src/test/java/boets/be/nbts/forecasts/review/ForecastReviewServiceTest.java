@@ -298,7 +298,7 @@ class ForecastReviewServiceTest {
     private static RoundForecastDetail detailOn(LocalDate matchDate, int leagueId, int round, String team,
                                                 String opponent, int matchId) {
         RoundForecastDetail detail = detail(leagueId, round, team, opponent, team, 180, matchId);
-        ForecastDetail dated = new ForecastDetail(matchDate, team, team, opponent, 0, 0, 180, 0, 180, "<p></p>", matchId);
+        ForecastDetail dated = new ForecastDetail(matchDate, team, team, opponent, 0, 0, 180, 0, 180, "<p></p>", matchId, null, null);
         return new RoundForecastDetail(detail.forecastRound(), detail.leagueName(), detail.countryCode(), dated);
     }
 
@@ -313,7 +313,7 @@ class ForecastReviewServiceTest {
     private static RoundForecastDetail detail(int leagueId, int round, String team, String opponent, String homeTeam,
                                               int totalPoints, Integer matchId) {
         ForecastDetail detail = new ForecastDetail(MATCH_DATE, homeTeam, team, opponent, 0, 0, totalPoints, 0,
-                totalPoints, "<p></p>", matchId);
+                totalPoints, "<p></p>", matchId, null, null);
         String leagueName = leagueId == 144 ? "Jupiler Pro League" : "Allsvenskan";
         String countryCode = leagueId == 144 ? "BE" : "SE";
         return new RoundForecastDetail(new ForecastRound(round, leagueId, 2026), leagueName, countryCode, detail);
