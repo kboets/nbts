@@ -174,16 +174,26 @@ public class ForecastService {
         // get last 6 results for each team and prepare the data for forecasting
         List<CalculationContext> calculationContexts = new ArrayList<>();
         for (var team : teams) {
+            // next match is the current round match for the team, if it exists
+            var nextMatch = rawData.results().stream()
+                    .filter(result -> result.round() == rawData.roundToForecast())
+                    .filter(result -> result.homeTeam().equals(team) || result.awayTeam().equals(team))
+                    .findFirst()
+                    .orElse(null);
+            // a team without a match in the current round (bye, match moved to another round) has nothing to forecast
+            if (nextMatch == null) {
+                continue;
+            }
             var lastHomeResults = rawData.results().stream()
                     .filter(result -> result.homeTeam().equals(team))
-                    .filter(result -> result.round() <= rawData.roundToForecast())
+                    .filter(result -> isPlayedBefore(result, nextMatch, rawData.roundToForecast()))
                     .filter(result -> result.matchStatus().equals("FT"))
                     .sorted(Comparator.comparing(Result::matchDate).reversed())
                     .limit(3)
                     .toList();
             var lastAwayResults = rawData.results().stream()
                     .filter(result -> result.awayTeam().equals(team))
-                    .filter(result -> result.round() <= rawData.roundToForecast())
+                    .filter(result -> isPlayedBefore(result, nextMatch, rawData.roundToForecast()))
                     .filter(result -> result.matchStatus().equals("FT"))
                     .sorted(Comparator.comparing(Result::matchDate).reversed())
                     .limit(3)
@@ -193,20 +203,10 @@ public class ForecastService {
             lastResults.addAll(lastHomeResults);
             lastResults.addAll(lastAwayResults);
 
-            // next match is the current round match for the team, if it exists
-            var nextMatch = rawData.results().stream()
-                    .filter(result -> result.round() == rawData.roundToForecast())
-                    .filter(result -> result.homeTeam().equals(team) || result.awayTeam().equals(team))
-                    .findFirst()
-                    .orElse(null);
-            String opponent = nextMatch != null ? (nextMatch.homeTeam().equals(team) ? nextMatch.awayTeam() : nextMatch.homeTeam()) : null;
+            String opponent = nextMatch.homeTeam().equals(team) ? nextMatch.awayTeam() : nextMatch.homeTeam();
             int teamScore = 0;
             int opponentScore = 0;
 
-            // a team without a match in the current round (bye, match moved to another round) has nothing to forecast
-            if (nextMatch == null) {
-                continue;
-            }
             if (lastResults.size() >= 6) {
                 CalculationContext calculationContext = new CalculationContext(teams.size(), team, opponent, teamScore, opponentScore, nextMatch, lastResults, rawData.standingsPerRound());
                 calculationContexts.add(calculationContext);
@@ -214,6 +214,16 @@ public class ForecastService {
         }
 
         return calculationContexts;
+    }
+
+    /**
+     * Check if a result was known before the next match: it is of an earlier round and, when the next match has already
+     * been played (a round forecasted afterwards), it was played before that match. A postponed match of an earlier
+     * round that was played after it does not count.
+     */
+    private static boolean isPlayedBefore(Result result, Result nextMatch, int roundToForecast) {
+        return result.round() < roundToForecast
+                && (!ForecastRoundSelector.hasStarted(nextMatch) || result.matchDate().isBefore(nextMatch.matchDate()));
     }
 
 }
