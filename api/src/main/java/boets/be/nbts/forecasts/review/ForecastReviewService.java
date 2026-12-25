@@ -1,12 +1,12 @@
 package boets.be.nbts.forecasts.review;
 
 import boets.be.nbts.forecasts.domain.ForecastRepository;
+import boets.be.nbts.forecasts.domain.MissingRanks;
 import boets.be.nbts.forecasts.domain.RoundForecastDetail;
 import boets.be.nbts.forecasts.domain.models.ForecastDetail;
 import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import boets.be.nbts.results.ResultForecastApi;
 import boets.be.nbts.results.domain.models.Result;
-import boets.be.nbts.results.domain.models.Standing;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -83,10 +83,11 @@ public class ForecastReviewService {
         log.info("[REVIEWS] {} forecast(s) of {} league(s) to review",
                 toReviewPerLeague.values().stream().mapToInt(List::size).sum(), toReviewPerLeague.size());
 
+        MissingRanks missingRanks = new MissingRanks(resultForecastApi);
         List<ForecastReview> reviews = new ArrayList<>();
         toReviewPerLeague.forEach((leagueSeason, details) -> {
             try {
-                reviews.addAll(reviewLeague(leagueSeason, details, oldestMatchDate));
+                reviews.addAll(reviewLeague(leagueSeason, details, oldestMatchDate, missingRanks));
             } catch (RuntimeException e) {
                 log.warn("[REVIEWS] Skipping the reviews of league {} season {} in this run: {}",
                         leagueSeason.leagueId(), leagueSeason.season(), e.toString());
@@ -97,25 +98,22 @@ public class ForecastReviewService {
     }
 
     private List<ForecastReview> reviewLeague(LeagueSeason leagueSeason, List<RoundForecastDetail> details,
-                                              LocalDate oldestMatchDate) {
+                                              LocalDate oldestMatchDate, MissingRanks missingRanks) {
         List<Result> results = resultForecastApi.getResultsForForecasting(leagueSeason.leagueId(), leagueSeason.season());
-        Map<Integer, List<Standing>> standingsPerRound = new HashMap<>();
         List<ForecastReview> reviews = new ArrayList<>();
         for (RoundForecastDetail detail : details) {
             Optional<Result> found = findMatch(results, detail);
             Optional<ForecastReview> review;
             if (found.isEmpty()) {
-                review = reviewWithoutMatch(detail, oldestMatchDate, standingsPerRound, leagueSeason);
+                review = reviewWithoutMatch(detail, oldestMatchDate, missingRanks);
             } else if (isReviewable(found.get())) {
                 Result match = found.get();
-                review = Optional.of(review(detail, match, outcome(match, isHomeIn(match, detail)),
-                        standings(standingsPerRound, leagueSeason, detail)));
+                review = Optional.of(review(detail, match, outcome(match, isHomeIn(match, detail)), missingRanks));
             } else if (isBefore(matchDateOf(found.get(), detail), oldestMatchDate)) {
                 log.info("[REVIEWS] Match of {} against {} in round {} of {} still not played ({}) after {} days: reviewed as not played",
                         detail.forecastDetail().team(), detail.forecastDetail().opponent(),
                         detail.forecastRound().round(), detail.leagueName(), found.get().matchStatus(), maxAge.toDays());
-                review = Optional.of(review(detail, found.get(), MatchOutcome.NOT_PLAYED,
-                        standings(standingsPerRound, leagueSeason, detail)));
+                review = Optional.of(review(detail, found.get(), MatchOutcome.NOT_PLAYED, missingRanks));
             } else {
                 // not played yet: reviewed in a later run
                 review = Optional.empty();
@@ -133,8 +131,7 @@ public class ForecastReviewService {
      * configured maximum age ago: it is then reviewed as not played, without match.
      */
     private Optional<ForecastReview> reviewWithoutMatch(RoundForecastDetail roundDetail, LocalDate oldestMatchDate,
-                                                        Map<Integer, List<Standing>> standingsPerRound,
-                                                        LeagueSeason leagueSeason) {
+                                                        MissingRanks missingRanks) {
         ForecastDetail detail = roundDetail.forecastDetail();
         if (!isBefore(detail.nextMatchDate(), oldestMatchDate)) {
             log.warn("[REVIEWS] No match found for the forecast of {} against {} in round {} of {}",
@@ -144,18 +141,11 @@ public class ForecastReviewService {
         log.info("[REVIEWS] No match found for the forecast of {} against {} in round {} of {} after {} days: reviewed as not played",
                 detail.team(), detail.opponent(), roundDetail.forecastRound().round(), roundDetail.leagueName(),
                 maxAge.toDays());
-        List<Standing> standings = standings(standingsPerRound, leagueSeason, roundDetail);
         return Optional.of(new ForecastReview(reviewId(roundDetail), roundDetail.leagueName(), roundDetail.countryCode(),
                 detail.matchId(), detail.nextMatchDate(), detail.team(), detail.opponent(), isHome(detail),
-                rankOf(detail.team(), standings), rankOf(detail.opponent(), standings), detail.totalPoints(),
+                missingRanks.rank(roundDetail.forecastRound(), detail.team(), detail.teamRank()),
+                missingRanks.rank(roundDetail.forecastRound(), detail.opponent(), detail.opponentRank()), detail.totalPoints(),
                 null, null, MatchOutcome.NOT_PLAYED, null, clock.instant()));
-    }
-
-    private List<Standing> standings(Map<Integer, List<Standing>> standingsPerRound, LeagueSeason leagueSeason,
-                                     RoundForecastDetail detail) {
-        return standingsPerRound.computeIfAbsent(detail.forecastRound().round(),
-                round -> resultForecastApi.findStoredStandings(leagueSeason.leagueId(), leagueSeason.season(), round)
-                        .orElse(List.of()));
     }
 
     /**
@@ -197,7 +187,7 @@ public class ForecastReviewService {
     }
 
     private ForecastReview review(RoundForecastDetail roundDetail, Result match, MatchOutcome outcome,
-                                  List<Standing> standings) {
+                                  MissingRanks missingRanks) {
         ForecastDetail detail = roundDetail.forecastDetail();
         boolean home = isHomeIn(match, roundDetail);
         boolean played = outcome != MatchOutcome.NOT_PLAYED;
@@ -210,8 +200,8 @@ public class ForecastReviewService {
                 detail.team(),
                 detail.opponent(),
                 home,
-                rankOf(detail.team(), standings),
-                rankOf(detail.opponent(), standings),
+                missingRanks.rank(roundDetail.forecastRound(), detail.team(), detail.teamRank()),
+                missingRanks.rank(roundDetail.forecastRound(), detail.opponent(), detail.opponentRank()),
                 detail.totalPoints(),
                 played ? (home ? match.homeTeamScore() : match.awayTeamScore()) : null,
                 played ? (home ? match.awayTeamScore() : match.homeTeamScore()) : null,
@@ -231,14 +221,6 @@ public class ForecastReviewService {
             return home ? MatchOutcome.LOSS : MatchOutcome.WIN;
         }
         return MatchOutcome.DRAW;
-    }
-
-    private static Integer rankOf(String team, List<Standing> standings) {
-        return standings.stream()
-                .filter(standing -> standing.teamName().equals(team))
-                .map(Standing::rank)
-                .findFirst()
-                .orElse(null);
     }
 
     private static boolean isHome(ForecastDetail detail) {

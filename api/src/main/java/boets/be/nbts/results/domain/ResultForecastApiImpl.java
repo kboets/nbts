@@ -29,11 +29,6 @@ class ResultForecastApiImpl implements ResultForecastApi {
     }
 
     @Override
-    public Optional<List<Standing>> findStoredStandings(int leagueId, int season, int round) {
-        return standingService.findStoredStandings(leagueId, season, round);
-    }
-
-    @Override
     public List<RoundStandings> findStoredStandingsPerRound(int leagueId, int season) {
         return standingService.findStoredStandingsPerRound(leagueId, season);
     }

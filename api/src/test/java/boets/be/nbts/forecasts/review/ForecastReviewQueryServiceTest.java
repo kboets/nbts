@@ -4,6 +4,9 @@ import boets.be.nbts.forecasts.domain.ForecastRepository;
 import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import boets.be.nbts.forecasts.review.ForecastReviewSummary.LeagueSummary;
 import boets.be.nbts.forecasts.review.ForecastReviewSummary.PointsRangeSummary;
+import boets.be.nbts.results.ResultForecastApi;
+import boets.be.nbts.results.domain.models.RoundStandings;
+import boets.be.nbts.results.domain.models.Standing;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -31,7 +34,28 @@ class ForecastReviewQueryServiceTest {
 
     private final ForecastReviewRepository repository = mock(ForecastReviewRepository.class);
     private final ForecastRepository forecastRepository = mock(ForecastRepository.class);
-    private final ForecastReviewQueryService service = new ForecastReviewQueryService(repository, forecastRepository);
+    private final ResultForecastApi resultForecastApi = mock(ResultForecastApi.class);
+    private final ForecastReviewQueryService service =
+            new ForecastReviewQueryService(repository, forecastRepository, resultForecastApi);
+
+    @Test
+    void looksUpMissingRanksInTheClosestStoredStandings() {
+        ForecastReview stored = inRound(78, 2026, 7, "Mainz", 180, MatchOutcome.WIN);
+        ForecastReview withoutRanks = stored.withRanks(null, null);
+        roundsWithReviews(withoutRanks);
+        ReviewFilter filter = new ReviewFilter(null, null, null);
+        when(repository.findReviews(filter, ORDERED_PAGE)).thenReturn(new PageImpl<>(List.of(withoutRanks)));
+        when(resultForecastApi.findStoredStandingsPerRound(78, 2026)).thenReturn(List.of(
+                new RoundStandings(12, List.of(standing("Mainz", 5), standing("Opponent", 14))),
+                new RoundStandings(13, List.of(standing("Mainz", 6), standing("Opponent", 13)))));
+
+        assertThat(service.getReviews(filter, ORDERED_PAGE).getContent()).containsExactly(stored.withRanks(5, 14));
+        assertThat(service.getRoundReviews(0).leagues().getFirst().reviews()).containsExactly(stored.withRanks(5, 14));
+    }
+
+    private static Standing standing(String team, int rank) {
+        return new Standing(78, 2026, rank, team, 0, 0, 0, 0, 0, 0, LocalDate.of(2026, 12, 1));
+    }
 
     @Test
     void summarisesInTotalPerLeagueAndPerPointsRange() {
@@ -89,7 +113,7 @@ class ForecastReviewQueryServiceTest {
         ReviewFilter filter = new ReviewFilter(144, MatchOutcome.WIN, 180);
         when(repository.findReviews(filter, ORDERED_PAGE)).thenReturn(page);
 
-        assertThat(service.getReviews(filter, PageRequest.of(1, 10, Sort.by("team")))).isSameAs(page);
+        assertThat(service.getReviews(filter, PageRequest.of(1, 10, Sort.by("team")))).isEqualTo(page);
     }
 
     @Test

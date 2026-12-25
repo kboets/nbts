@@ -6,6 +6,7 @@ import boets.be.nbts.forecasts.domain.models.ForecastDetail;
 import boets.be.nbts.forecasts.domain.models.ForecastRound;
 import boets.be.nbts.results.ResultForecastApi;
 import boets.be.nbts.results.domain.models.Result;
+import boets.be.nbts.results.domain.models.RoundStandings;
 import boets.be.nbts.results.domain.models.Standing;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Optional;
 
 import static boets.be.nbts.forecasts.review.ForecastReviewService.REVIEW_MIN_POINTS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,8 +39,8 @@ class ForecastReviewServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(resultForecastApi.findStoredStandings(anyInt(), anyInt(), anyInt()))
-                .thenReturn(Optional.of(List.of(standing("Gent", 2), standing("Kortrijk", 15))));
+        when(resultForecastApi.findStoredStandingsPerRound(anyInt(), anyInt()))
+                .thenReturn(List.of(new RoundStandings(11, List.of(standing("Gent", 2), standing("Kortrijk", 15)))));
     }
 
     @Test
@@ -54,7 +54,6 @@ class ForecastReviewServiceTest {
                 "BE", 501, MATCH_DATE, "Gent", "Kortrijk", true, 2, 15, 180, 3, 1, MatchOutcome.WIN, true, NOW);
         assertThat(reviews).containsExactly(expected);
         verify(reviewRepository).save(expected);
-        verify(resultForecastApi).findStoredStandings(144, 2026, 11);
     }
 
     @Test
@@ -165,8 +164,8 @@ class ForecastReviewServiceTest {
 
     @Test
     void leavesTheRanksEmptyWhenTheyAreNotKnown() {
-        when(resultForecastApi.findStoredStandings(144, 2026, 11)).thenReturn(Optional.of(List.of(standing("Gent", 2))));
-        when(resultForecastApi.findStoredStandings(144, 2026, 12)).thenReturn(Optional.empty());
+        when(resultForecastApi.findStoredStandingsPerRound(144, 2026))
+                .thenReturn(List.of(new RoundStandings(11, List.of(standing("Gent", 2)))));
         forecasts(detail(144, 11, "Gent", "Kortrijk", "Gent", 180, 801),
                 detail(144, 12, "Gent", "Antwerp", "Gent", 180, 802));
         results(144,
@@ -177,11 +176,24 @@ class ForecastReviewServiceTest {
 
         assertThat(reviews).extracting(ForecastReview::teamRank, ForecastReview::opponentRank)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(2, null),
-                        org.assertj.core.groups.Tuple.tuple(null, null));
+                        // no standings stored for round 12: those of the closest round
+                        org.assertj.core.groups.Tuple.tuple(2, null));
     }
 
     @Test
-    void looksUpTheStandingsOfARoundOnlyOnce() {
+    void keepsTheRanksOfTheForecast() {
+        RoundForecastDetail forecast = detail(144, 11, "Gent", "Kortrijk", "Gent", 180, 803);
+        forecasts(new RoundForecastDetail(forecast.forecastRound(), forecast.leagueName(), forecast.countryCode(),
+                forecast.forecastDetail().withRanks(4, 9)));
+        results(144, match(803, 11, "Gent", "Kortrijk", 1, 0, "FT"));
+
+        assertThat(service.reviewForecasts()).extracting(ForecastReview::teamRank, ForecastReview::opponentRank)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(4, 9));
+        verify(resultForecastApi, never()).findStoredStandingsPerRound(anyInt(), anyInt());
+    }
+
+    @Test
+    void looksUpTheStandingsOfALeagueOnlyOnce() {
         forecasts(detail(144, 11, "Gent", "Kortrijk", "Gent", 180, 901),
                 detail(144, 11, "Brugge", "Antwerp", "Brugge", 190, 902));
         results(144,
@@ -189,7 +201,7 @@ class ForecastReviewServiceTest {
                 match(902, 11, "Brugge", "Antwerp", 2, 0, "FT"));
 
         assertThat(service.reviewForecasts()).hasSize(2);
-        verify(resultForecastApi, times(1)).findStoredStandings(144, 2026, 11);
+        verify(resultForecastApi, times(1)).findStoredStandingsPerRound(144, 2026);
     }
 
     @Test
