@@ -3,6 +3,7 @@ package boets.be.nbts.results.domain;
 import boets.be.nbts.NbtsApplication;
 import boets.be.nbts.SharedMongoContainer;
 import boets.be.nbts.results.domain.models.Standing;
+import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -11,6 +12,7 @@ import org.springframework.boot.data.mongodb.autoconfigure.DataMongoRepositories
 import org.springframework.boot.mongodb.autoconfigure.MongoAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.mongodb.core.MongoTemplate;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -46,6 +48,13 @@ class StandingsRepositoryIntegrationTest {
 
                     repository.save(new StandingsEntity(round9, List.of(second)));
                     repository.save(new StandingsEntity(new LeagueSeasonRoundId(113, 2025, 8), List.of(first)));
+                    assertThat(repository.findByLeagueIdAndSeason(113, 2026)).extracting(StandingsEntity::id)
+                            .containsExactlyInAnyOrder(round8, round9);
+
+                    // stored when the round in the key was still called currentRound: cannot be read as an entity
+                    context.getBean(MongoTemplate.class).getCollection("standings").insertOne(new Document("_id",
+                            new Document("leagueId", 113).append("season", 2026).append("currentRound", 7))
+                            .append("standings", List.of()));
                     assertThat(repository.findByLeagueIdAndSeason(113, 2026)).extracting(StandingsEntity::id)
                             .containsExactlyInAnyOrder(round8, round9);
                 });
