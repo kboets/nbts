@@ -182,7 +182,7 @@ class LeagueServiceIntegrationTest {
         assertThat(savedLeague.name()).isEqualTo("Jupiler Pro League");
 
         // 3. Assert it is actually persisted in database
-        List<LeagueEntity> dbLeagues = leagueRepository.findByCountryCode(countryCode);
+        List<LeagueEntity> dbLeagues = leagueRepository.findByCountryCodeAndActive(countryCode, true);
         assertThat(dbLeagues).hasSize(1);
         assertThat(dbLeagues.getFirst().getLeagueId()).isEqualTo(10);
         assertThat(dbLeagues.getFirst().isCurrent()).isTrue();
@@ -197,8 +197,8 @@ class LeagueServiceIntegrationTest {
 
     @Test
     @Sql("/db/testdata/insert_test_data.sql")
-    @DisplayName("delete - should delete league and publish a LeagueDeletedEvent")
-    void delete_shouldDeleteLeagueAndPublishEvent() {
+    @DisplayName("delete - should set the league inactive and publish a LeagueDeletedEvent")
+    void delete_shouldDeactivateLeagueAndPublishEvent() {
         Integer leagueId = 1; // Premier League from insert_test_data.sql
         LeagueEntity leagueEntity = leagueRepository.findByLeagueId(leagueId).orElseThrow();
         assertThat(leagueEntity.getLeagueId()).isEqualTo(leagueId);
@@ -213,8 +213,13 @@ class LeagueServiceIntegrationTest {
         // 2. Assert result is true
         assertThat(result).isTrue();
 
-        // 3. Assert it is removed from database
-        assertThat(leagueRepository.findByLeagueId(leagueId)).isEmpty();
+        // 3. Assert it is still in the database, but no longer selected
+        LeagueEntity removedLeague = leagueRepository.findByLeagueId(leagueId).orElseThrow();
+        assertThat(removedLeague.getId()).isEqualTo(leagueEntity.getId());
+        assertThat(removedLeague.isActive()).isFalse();
+        assertThat(removedLeague.isCurrent()).isTrue();
+        assertThat(leagueService.getCurrentSelectedLeaguesForCountry("UK")).isEmpty();
+        assertThat(leagueService.getSelectedLeaguesCountryCodes()).containsExactly("ES");
 
         // 4. Assert that the event was published correctly
         List<LeagueDeletedEvent> events = testEventListener.getDeletedEvents();
@@ -222,6 +227,41 @@ class LeagueServiceIntegrationTest {
         assertThat(events.getFirst().leagueId()).isEqualTo(leagueId);
         assertThat(events.getFirst().countryCode()).isEqualTo("UK");
         assertThat(events.getFirst().season()).isEqualTo(2025);
+    }
+
+    @Test
+    @Sql("/db/testdata/insert_test_data.sql")
+    @DisplayName("delete - should return false when the league is already inactive")
+    void delete_shouldReturnFalseWhenLeagueIsAlreadyInactive() {
+        League league = leagueService.mapToLeague(leagueRepository.findByLeagueId(1).orElseThrow());
+        leagueService.delete(league);
+        testEventListener.clear();
+
+        assertThat(leagueService.delete(league)).isFalse();
+        assertThat(testEventListener.getDeletedEvents()).isEmpty();
+    }
+
+    @Test
+    @Sql("/db/testdata/insert_test_data.sql")
+    @DisplayName("save - should activate a removed league again, with the new season")
+    void save_shouldReactivateRemovedLeague() {
+        LeagueEntity original = leagueRepository.findByLeagueId(1).orElseThrow();
+        League league = leagueService.mapToLeague(original);
+        leagueService.delete(league);
+
+        // a removed league can be selected again
+        when(leagueClientService.getLeaguesByCountry("UK")).thenReturn(List.of(league));
+        assertThat(leagueService.getCurrentLeaguesForCountry("UK")).containsExactly(league);
+
+        leagueService.save(new League(1, league.name(), league.logo(), "UK", 2026,
+                LocalDate.of(2026, 8, 1), LocalDate.of(2027, 5, 23), true));
+
+        LeagueEntity reactivated = leagueRepository.findByLeagueId(1).orElseThrow();
+        assertThat(reactivated.getId()).isEqualTo(original.getId());
+        assertThat(reactivated.isActive()).isTrue();
+        assertThat(reactivated.getSeason()).isEqualTo(2026);
+        assertThat(leagueService.getCurrentLeaguesForCountry("UK")).isEmpty();
+        assertThat(testEventListener.getSavedEvents()).hasSize(1);
     }
 
     @Test
