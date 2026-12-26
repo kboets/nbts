@@ -19,17 +19,20 @@ public class LeagueEntity {
     private LocalDate endSeason;
     private Integer season;
     private String logo;
+    /** true as long as the season is running */
     private boolean current;
+    /** false when the league was removed by the user */
+    private boolean active;
 
     @Override
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;
         LeagueEntity that = (LeagueEntity) o;
-        return current == that.current && Objects.equals(name, that.name) && Objects.equals(leagueId, that.leagueId) && Objects.equals(countryCode, that.countryCode) && Objects.equals(startSeason, that.startSeason) && Objects.equals(endSeason, that.endSeason) && Objects.equals(logo, that.logo);
+        return current == that.current && active == that.active && Objects.equals(name, that.name) && Objects.equals(leagueId, that.leagueId) && Objects.equals(countryCode, that.countryCode) && Objects.equals(startSeason, that.startSeason) && Objects.equals(endSeason, that.endSeason) && Objects.equals(logo, that.logo);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(name, leagueId, countryCode, startSeason, endSeason, logo, current);
+        return Objects.hash(name, leagueId, countryCode, startSeason, endSeason, logo, current, active);
     }
 }

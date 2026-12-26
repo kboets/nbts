@@ -26,30 +26,15 @@ public class LeagueService {
     private final LeagueRepository leagueRepository;
     private final ApplicationEventPublisher eventPublisher;
 
-//    public List<League> getLeaguesForCountryAndSeason(String countryCode, int season, boolean force) {
-//        List<LeagueEntity> leagues = leagueRepository.findByCountryCodeAndSeason(countryCode, season);
-//        if (force) {
-//            List<League> apiLeagues = leagueClientService.getLeaguesByCountryAndSeason(countryCode, season);
-//            List<LeagueEntity> leagueEntities = apiLeagues.stream()
-//                    .map(this::mapToEntity)
-//                    .filter(leagueEntity -> !leagues.contains(leagueEntity))
-//                    .toList();
-//            leagues.addAll((List<LeagueEntity>) leagueRepository.saveAll(leagueEntities));
-//        }
-//        return leagues.stream()
-//                .map(this::mapToLeague)
-//                .toList();
-//    }
-
     /**
-     * Retrieves the leagues that are not yet persisted. A call to the API is made to retrieve the leagues.
+     * Retrieves the leagues that are not selected: never persisted, or removed (inactive). A call to the API is made to retrieve the leagues.
      * @param countryCode - country code
      * @return - list of leagues
      */
     @Cacheable(value = "leagues", key = "#countryCode")
     public List<League> getCurrentLeaguesForCountry(String countryCode) {
         List<League> leagues = leagueClientService.getLeaguesByCountry(countryCode);
-        List<LeagueEntity> selectedLeagues = leagueRepository.findByCountryCode(countryCode);
+        List<LeagueEntity> selectedLeagues = leagueRepository.findByCountryCodeAndActive(countryCode, true);
         Set<Integer> selectedLeagueIds = selectedLeagues.stream()
                 .map(LeagueEntity::getLeagueId)
                 .collect(java.util.stream.Collectors.toSet());
@@ -59,19 +44,19 @@ public class LeagueService {
     }
 
     /**
-     * Retrieves the leagues that are already persisted
+     * Retrieves the active leagues that are already persisted
      * @param countryCode - country code
      * @return - list of leagues
      */
     public List<League> getCurrentSelectedLeaguesForCountry(String countryCode) {
-        List<LeagueEntity> selectedLeagues = leagueRepository.findByCountryCode(countryCode);
+        List<LeagueEntity> selectedLeagues = leagueRepository.findByCountryCodeAndActive(countryCode, true);
         return selectedLeagues.stream()
                 .map(this::mapToLeague)
                 .toList();
     }
 
     public List<League> getSelectedLeagues() {
-        List<LeagueEntity> leagueEntityList = leagueRepository.findByCurrent(true);
+        List<LeagueEntity> leagueEntityList = leagueRepository.findByCurrentAndActive(true, true);
         if (leagueEntityList.isEmpty()) {
             return List.of();
         }
@@ -85,7 +70,7 @@ public class LeagueService {
         }
         if (needRefresh) {
             leagueRepository.saveAll(leagueEntityList);
-            leagueEntityList = leagueRepository.findByCurrent(true);
+            leagueEntityList = leagueRepository.findByCurrentAndActive(true, true);
         }
 
         return leagueEntityList.stream()
@@ -95,13 +80,14 @@ public class LeagueService {
 
     @Cacheable(value = "selectedLeagues", key = "'countryCode'")
     public List<String> getSelectedLeaguesCountryCodes() {
-        return leagueRepository.findByCurrent(true).stream()
+        return leagueRepository.findByCurrentAndActive(true, true).stream()
                 .map(LeagueEntity::getCountryCode)
                 .toList();
     }
 
     /**
-     * Saves the league in the database.
+     * Saves the league in the database as an active league.
+     * A league that was removed before is activated again, with the data of the given league.
      * Removes the cached leagues for the country code.
      * Will trigger an event.
      * @param league - league to save
@@ -113,34 +99,40 @@ public class LeagueService {
     })
 
     public League save(League league) {
-        LeagueEntity savedLeague = leagueRepository.save(mapToEntity(league));
+        LeagueEntity leagueEntity = mapToEntity(league);
+        leagueEntity.setActive(true);
+        leagueRepository.findByLeagueId(league.leagueId())
+                .ifPresent(existing -> leagueEntity.setId(existing.getId()));
+        LeagueEntity savedLeague = leagueRepository.save(leagueEntity);
         League persistedLeague = mapToLeague(savedLeague);
-        log.info("New league persisted {}, trigger an event", persistedLeague.name());
+        log.info("League {} persisted as active, trigger an event", persistedLeague.name());
         LeagueSavedEvent leagueSavedEvent = new LeagueSavedEvent(persistedLeague.countryCode(), persistedLeague.leagueId(), persistedLeague.season());
         eventPublisher.publishEvent(leagueSavedEvent);
         return persistedLeague;
     }
 
     /**
-     * Deletes the league from the database.
+     * Removes the league from the selected leagues. It stays in the database as an inactive league.
      * Removes the cached leagues for the country code.
      * Will trigger an event.
-     * @param league - league to delete
-     * @return - true if the league was deleted, false otherwise
+     * @param league - league to remove
+     * @return - true if the league was set inactive, false if there is no such active league
      */
     @Caching(evict = {
             @CacheEvict(value = "leagues", key = "#league.countryCode"),
             @CacheEvict(value = "selectedLeagues", key = "'countryCode'")
     })
     public boolean delete(League league) {
-        Optional<LeagueEntity> leagueEntity = leagueRepository.findByLeagueId(league.leagueId());
+        Optional<LeagueEntity> leagueEntity = leagueRepository.findByLeagueId(league.leagueId())
+                .filter(LeagueEntity::isActive);
         if (leagueEntity.isEmpty()) {
-            log.warn("League with id {} not found, cannot delete", league.leagueId());
+            log.warn("No active league with id {} found, cannot remove", league.leagueId());
             return false;
         }
-        log.info("League with id {} deleted, trigger an event", league.leagueId());
+        log.info("League with id {} set inactive, trigger an event", league.leagueId());
         LeagueDeletedEvent leagueDeletedEvent = new LeagueDeletedEvent(league.countryCode(), league.leagueId(), league.season());
-        leagueRepository.delete(leagueEntity.get());
+        leagueEntity.get().setActive(false);
+        leagueRepository.save(leagueEntity.get());
         eventPublisher.publishEvent(leagueDeletedEvent);
         return true;
     }

@@ -6,7 +6,7 @@ import java.util.Optional;
 
 public interface LeagueRepository extends CrudRepository<LeagueEntity, Integer> {
     List<LeagueEntity> findByCountryCodeAndSeason(String countryCode, int season);
-    List<LeagueEntity> findByCountryCode(String countryCode);
-    List<LeagueEntity> findByCurrent(boolean current);
+    List<LeagueEntity> findByCountryCodeAndActive(String countryCode, boolean active);
+    List<LeagueEntity> findByCurrentAndActive(boolean current, boolean active);
     Optional<LeagueEntity> findByLeagueId(int leagueId);
 }

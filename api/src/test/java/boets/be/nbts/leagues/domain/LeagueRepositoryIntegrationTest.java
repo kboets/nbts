@@ -29,14 +29,14 @@ class LeagueRepositoryIntegrationTest {
 
     @Test
     public void getCurrentlyActiveLeagues_shouldReturnCorrectly() {
-        List<LeagueEntity> byCurrent = leagueRepository.findByCurrent(true);
+        List<LeagueEntity> byCurrent = leagueRepository.findByCurrentAndActive(true, true);
         assertThat(byCurrent.size()).isEqualTo(2);
         assertThat(byCurrent.getFirst().getLeagueId()).isEqualTo(1);
     }
 
     @Test
     public void getInActiveLeagues_shouldReturnCorrectly() {
-        List<LeagueEntity> byCurrent = leagueRepository.findByCurrent(false);
+        List<LeagueEntity> byCurrent = leagueRepository.findByCurrentAndActive(false, true);
         assertThat(byCurrent.size()).isEqualTo(1);
         assertThat(byCurrent.getFirst().getLeagueId()).isEqualTo(3);
     }
