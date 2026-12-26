@@ -58,7 +58,7 @@ class LeagueServiceTest {
     void getCurrentLeaguesForCountry_shouldReturnAllLeaguesWhenNoneInDb() {
         String countryCode = "BE";
         when(leagueClientService.getLeaguesByCountry(countryCode)).thenReturn(List.of(league1, league2));
-        when(leagueRepository.findByCountryCode(countryCode)).thenReturn(List.of());
+        when(leagueRepository.findByCountryCodeAndActive(countryCode, true)).thenReturn(List.of());
 
         List<League> result = leagueService.getCurrentLeaguesForCountry(countryCode);
 
@@ -74,7 +74,7 @@ class LeagueServiceTest {
         leagueEntity1.setCountryCode(countryCode);
 
         when(leagueClientService.getLeaguesByCountry(countryCode)).thenReturn(List.of(league1, league2));
-        when(leagueRepository.findByCountryCode(countryCode)).thenReturn(List.of(leagueEntity1));
+        when(leagueRepository.findByCountryCodeAndActive(countryCode, true)).thenReturn(List.of(leagueEntity1));
 
         List<League> result = leagueService.getCurrentLeaguesForCountry(countryCode);
 
@@ -86,7 +86,7 @@ class LeagueServiceTest {
     void getCurrentLeaguesForCountry_shouldReturnEmptyListWhenNoLeaguesFound() {
         String countryCode = "BE";
         when(leagueClientService.getLeaguesByCountry(countryCode)).thenReturn(List.of());
-        when(leagueRepository.findByCountryCode(countryCode)).thenReturn(List.of());
+        when(leagueRepository.findByCountryCodeAndActive(countryCode, true)).thenReturn(List.of());
 
         List<League> result = leagueService.getCurrentLeaguesForCountry(countryCode);
 
@@ -95,7 +95,7 @@ class LeagueServiceTest {
 
     @Test
     void getSelectedLeagues_shouldReturnEmptyListWhenNoneFound() {
-        when(leagueRepository.findByCurrent(true)).thenReturn(List.of());
+        when(leagueRepository.findByCurrentAndActive(true, true)).thenReturn(List.of());
 
         List<League> result = leagueService.getSelectedLeagues();
 
@@ -110,7 +110,7 @@ class LeagueServiceTest {
         leagueEntity.setEndSeason(LocalDate.now().plusDays(10));
         leagueEntity.setCurrent(true);
 
-        when(leagueRepository.findByCurrent(true)).thenReturn(List.of(leagueEntity));
+        when(leagueRepository.findByCurrentAndActive(true, true)).thenReturn(List.of(leagueEntity));
 
         List<League> result = leagueService.getSelectedLeagues();
 
@@ -131,7 +131,7 @@ class LeagueServiceTest {
         activeLeague.setEndSeason(LocalDate.now().plusDays(10));
         activeLeague.setCurrent(true);
 
-        when(leagueRepository.findByCurrent(true)).thenReturn(List.of(expiredLeague, activeLeague), List.of(activeLeague));
+        when(leagueRepository.findByCurrentAndActive(true, true)).thenReturn(List.of(expiredLeague, activeLeague), List.of(activeLeague));
 
         List<League> result = leagueService.getSelectedLeagues();
 
@@ -139,6 +139,6 @@ class LeagueServiceTest {
         assertThat(result.getFirst().leagueId()).isEqualTo(2);
         assertThat(expiredLeague.isCurrent()).isFalse();
         verify(leagueRepository).saveAll(anyList());
-        verify(leagueRepository, times(2)).findByCurrent(true);
+        verify(leagueRepository, times(2)).findByCurrentAndActive(true, true);
     }
 }
