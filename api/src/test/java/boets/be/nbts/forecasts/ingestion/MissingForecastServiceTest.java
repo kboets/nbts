@@ -39,16 +39,16 @@ class MissingForecastServiceTest {
         for (int round : new int[]{7, 9}) {
             ForecastRawData rawData = new ForecastRawData(LEAGUE, matches, STANDINGS, round);
             when(forecastService.canForecastRound(rawData)).thenReturn(true);
-            when(forecastService.createForecast(rawData)).thenReturn(round == 7 ? Optional.empty()
-                    : Optional.of(new Forecast("League", "BE", round, List.of())));
+            when(forecastService.createForecasts(rawData)).thenReturn(round == 7 ? List.of()
+                    : List.of(new Forecast("League", "BE", round, List.of())));
         }
 
         assertThat(service.calculateMissingForecasts()).containsExactly(
                 new MissingForecasts(1, "League", 2026, List.of(9), List.of(6, 7), null));
 
-        verify(forecastService, never()).createForecast(new ForecastRawData(LEAGUE, matches, STANDINGS, 6));
-        verify(forecastService, never()).createForecast(new ForecastRawData(LEAGUE, matches, STANDINGS, 8));
-        verify(forecastService, never()).createForecast(new ForecastRawData(LEAGUE, matches, STANDINGS, 10));
+        verify(forecastService, never()).createForecasts(new ForecastRawData(LEAGUE, matches, STANDINGS, 6));
+        verify(forecastService, never()).createForecasts(new ForecastRawData(LEAGUE, matches, STANDINGS, 8));
+        verify(forecastService, never()).createForecasts(new ForecastRawData(LEAGUE, matches, STANDINGS, 10));
         // would store today's standings for a past round
         verify(results, never()).getStandingsForForecasting(anyInt(), anyInt(), anyInt());
     }
@@ -71,7 +71,7 @@ class MissingForecastServiceTest {
 
         assertThat(service.calculateMissingForecasts()).singleElement()
                 .satisfies(outcome -> assertThat(outcome.error()).contains("No standings stored"));
-        verify(forecastService, never()).createForecast(any());
+        verify(forecastService, never()).createForecasts(any());
     }
 
     private void league(ForecastLeague league, List<Result> matches, List<RoundStandings> standings) {

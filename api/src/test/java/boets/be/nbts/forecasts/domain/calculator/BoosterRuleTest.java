@@ -1,5 +1,6 @@
 package boets.be.nbts.forecasts.domain.calculator;
 
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
 import boets.be.nbts.results.domain.models.Result;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ class BoosterRuleTest {
     void calculatePoints_shouldReturnZero_whenNoPreviousResults() {
         CalculationContext context = createContext("TeamA", Collections.emptyList());
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(resultContext.teamScore()).isZero();
     }
@@ -33,7 +34,7 @@ class BoosterRuleTest {
         Result homeWin = createResult("TeamA", "TeamB", true, false);
         CalculationContext context = createContext("TeamA", List.of(homeWin));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(resultContext.teamScore()).isEqualTo(20);
     }
@@ -43,7 +44,7 @@ class BoosterRuleTest {
         Result homeLoss = createResult("TeamA", "TeamB", false, true);
         CalculationContext context = createContext("TeamA", List.of(homeLoss));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(resultContext.teamScore()).isEqualTo(-20);
     }
@@ -53,7 +54,7 @@ class BoosterRuleTest {
         Result homeDraw = createResult("TeamA", "TeamB", false, false);
         CalculationContext context = createContext("TeamA", List.of(homeDraw));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(resultContext.teamScore()).isZero();
     }
@@ -64,7 +65,7 @@ class BoosterRuleTest {
         Result homeWin = createResult("TeamA", "TeamC", true, false);
         CalculationContext context = createContext("TeamA", List.of(homeDraw, homeWin));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         // 0 (draw) + 10 (2nd home win) = 10
         assertThat(resultContext.teamScore()).isEqualTo(10);
@@ -76,7 +77,7 @@ class BoosterRuleTest {
         Result homeLoss = createResult("TeamA", "TeamC", false, true);
         CalculationContext context = createContext("TeamA", List.of(homeDraw, homeLoss));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         // 0 (draw) + (-10) (2nd home loss) = -10
         assertThat(resultContext.teamScore()).isEqualTo(-10);
@@ -90,7 +91,7 @@ class BoosterRuleTest {
         Result homeLoss4 = createResult("TeamA", "TeamE", false, true); // 0 (4th match)
         CalculationContext context = createContext("TeamA", List.of(homeWin1, homeWin2, homeWin3, homeLoss4));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         // 20 + 10 + 0 + 0 = 30
         assertThat(resultContext.teamScore()).isEqualTo(30);
@@ -102,7 +103,7 @@ class BoosterRuleTest {
         Result awayWin = createResult("TeamB", "TeamA", false, true);
         CalculationContext context = createContext("TeamA", List.of(awayWin));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(resultContext.teamScore()).isEqualTo(20);
     }
@@ -113,7 +114,7 @@ class BoosterRuleTest {
         Result awayLoss = createResult("TeamB", "TeamA", true, false);
         CalculationContext context = createContext("TeamA", List.of(awayLoss));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(resultContext.teamScore()).isEqualTo(-20);
     }
@@ -124,7 +125,7 @@ class BoosterRuleTest {
         Result awayDraw = createResult("TeamB", "TeamA", false, false);
         CalculationContext context = createContext("TeamA", List.of(awayDraw));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(resultContext.teamScore()).isZero();
     }
@@ -135,7 +136,7 @@ class BoosterRuleTest {
         Result awayWin = createResult("TeamC", "TeamA", false, true);
         CalculationContext context = createContext("TeamA", List.of(awayDraw, awayWin));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         // 0 (draw) + 10 (2nd away win) = 10
         assertThat(resultContext.teamScore()).isEqualTo(10);
@@ -147,7 +148,7 @@ class BoosterRuleTest {
         Result awayLoss = createResult("TeamC", "TeamA", true, false);
         CalculationContext context = createContext("TeamA", List.of(awayDraw, awayLoss));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         // 0 (draw) + (-10) (2nd away loss) = -10
         assertThat(resultContext.teamScore()).isEqualTo(-10);
@@ -161,7 +162,7 @@ class BoosterRuleTest {
         Result awayLoss4 = createResult("TeamE", "TeamA", true, false); // 0 (4th match)
         CalculationContext context = createContext("TeamA", List.of(awayWin1, awayWin2, awayWin3, awayLoss4));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         // 20 + 10 + 0 + 0 = 30
         assertThat(resultContext.teamScore()).isEqualTo(30);
@@ -179,7 +180,7 @@ class BoosterRuleTest {
         );
         CalculationContext context = createContext("TeamA", results);
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         // 20 + 20 - 10 + 0 + 0 + 0 = 30
         assertThat(resultContext.teamScore()).isEqualTo(30);

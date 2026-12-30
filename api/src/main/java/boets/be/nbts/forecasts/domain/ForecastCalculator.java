@@ -1,5 +1,6 @@
 package boets.be.nbts.forecasts.domain;
 
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
 import boets.be.nbts.forecasts.domain.calculator.CalculationContext;
 import boets.be.nbts.forecasts.domain.calculator.PointsCalculationEngine;
 import boets.be.nbts.forecasts.domain.models.Forecast;
@@ -24,13 +25,14 @@ public class ForecastCalculator {
      * @param league   - the league of the round
      * @param contexts - the prepared data of every team to forecast, each with a next match in the same round;
      *                 must not be empty
+     * @param algorithm - the algorithm that determines the points
      * @return the forecast of the round, with one detail per team
      */
-    public Forecast calculate(ForecastLeague league, List<CalculationContext> contexts) {
+    public Forecast calculate(ForecastLeague league, List<CalculationContext> contexts, ForecastAlgorithm algorithm) {
         // calculate all forecast details before matching opponents
         List<ForecastForMatch> detailsByMatch = new ArrayList<>();
         for (var context : contexts) {
-            CalculationContext resultContext = pointsCalculationEngine.calculateTotalPoints(context);
+            CalculationContext resultContext = pointsCalculationEngine.calculateTotalPoints(context, algorithm);
             int totalOwnPoints = resultContext.teamScore() + resultContext.opponentRankScore();
             ForecastDetail detail = new ForecastDetail(resultContext.nextMatch().matchDate(), resultContext.nextMatch().homeTeam(),
                     resultContext.team(), resultContext.opponent(), resultContext.teamScore(), resultContext.opponentRankScore(),

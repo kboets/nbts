@@ -1,5 +1,6 @@
 package boets.be.nbts.forecasts.web;
 
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
 import boets.be.nbts.forecasts.review.ForecastReviewQueryService;
 import boets.be.nbts.forecasts.review.ForecastReviewSummary;
 import boets.be.nbts.forecasts.review.MatchOutcome;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The reviews of the forecasts: how the forecasts with at least 160 total points turned out.
+ * The optional {@code algorithm} selects the algorithm the forecasts are calculated with.
  */
 @RestController
 @RequestMapping("/api/forecasts/reviews")
@@ -37,12 +39,13 @@ public class ForecastReviewController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) Integer leagueId,
             @RequestParam(required = false) MatchOutcome outcome,
-            @RequestParam(required = false) Integer minPoints) {
+            @RequestParam(required = false) Integer minPoints,
+            @RequestParam(defaultValue = ForecastAlgorithm.INITIAL) String algorithm) {
         log.debug("Getting forecast reviews, page: {}, size: {}, leagueId: {}, outcome: {}, minPoints: {}", page, size,
                 leagueId, outcome, minPoints);
         PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100));
         return ResponseEntity.ok(new PagedModel<>(forecastReviewQueryService
-                .getReviews(new ReviewFilter(leagueId, outcome, minPoints), pageRequest).map(ForecastReviewResponse::of)));
+                .getReviews(new ReviewFilter(algorithm, leagueId, outcome, minPoints), pageRequest).map(ForecastReviewResponse::of)));
     }
 
     /**
@@ -51,9 +54,10 @@ public class ForecastReviewController {
      * gives anything.
      */
     @GetMapping("/rounds")
-    public ResponseEntity<RoundReviewsResponse> getRoundReviews(@RequestParam(defaultValue = "0") int back) {
+    public ResponseEntity<RoundReviewsResponse> getRoundReviews(@RequestParam(defaultValue = "0") int back,
+                                                                    @RequestParam(defaultValue = ForecastAlgorithm.INITIAL) String algorithm) {
         log.debug("Getting forecast reviews per round, back: {}", back);
-        return ResponseEntity.ok(RoundReviewsResponse.of(forecastReviewQueryService.getRoundReviews(Math.max(back, 0))));
+        return ResponseEntity.ok(RoundReviewsResponse.of(forecastReviewQueryService.getRoundReviews(algorithm, Math.max(back, 0))));
     }
 
     /**
@@ -61,8 +65,9 @@ public class ForecastReviewController {
      * The optional {@code minPoints} counts only the reviews of forecasts with at least that many points.
      */
     @GetMapping("/summary")
-    public ResponseEntity<ForecastReviewSummary> getSummary(@RequestParam(required = false) Integer minPoints) {
+    public ResponseEntity<ForecastReviewSummary> getSummary(@RequestParam(required = false) Integer minPoints,
+                                                            @RequestParam(defaultValue = ForecastAlgorithm.INITIAL) String algorithm) {
         log.debug("Getting forecast review summary, minPoints: {}", minPoints);
-        return ResponseEntity.ok(forecastReviewQueryService.getSummary(minPoints));
+        return ResponseEntity.ok(forecastReviewQueryService.getSummary(algorithm, minPoints));
     }
 }

@@ -1,5 +1,6 @@
 package boets.be.nbts.forecasts.domain;
 
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
 import boets.be.nbts.forecasts.domain.calculator.*;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastDetail;
@@ -36,7 +37,7 @@ class ForecastCalculatorTest {
 
         Forecast forecast = new ForecastCalculator(engine).calculate(LEAGUE, List.of(
                 new CalculationContext(18, "A", "C", 0, 0, next, List.of(previous, away),
-                        List.of(new RoundStandings(1, List.of(standing))))));
+                        List.of(new RoundStandings(1, List.of(standing))))), ForecastAlgorithm.initial());
 
         assertThat(forecast.leagueName()).isEqualTo("League");
         assertThat(forecast.countryCode()).isEqualTo("BE");
@@ -60,7 +61,7 @@ class ForecastCalculatorTest {
     @Test
     void keepsTheRankOfBothTeamsInTheRoundOfTheNextMatch() {
         PointsCalculationEngine engine = mock(PointsCalculationEngine.class);
-        when(engine.calculateTotalPoints(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(engine.calculateTotalPoints(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
         Result next = new Result(2, "League", "A", "B", null, null,
                 LocalDate.of(2026, 1, 8), "NS", false, false, 12, true);
         List<RoundStandings> standingsPerRound = List.of(
@@ -69,7 +70,7 @@ class ForecastCalculatorTest {
 
         var details = new ForecastCalculator(engine).calculate(LEAGUE, List.of(
                 new CalculationContext(18, "A", "B", 0, 0, next, List.of(), standingsPerRound),
-                new CalculationContext(18, "B", "A", 0, 0, next, List.of(), standingsPerRound))).forecastDetails();
+                new CalculationContext(18, "B", "A", 0, 0, next, List.of(), standingsPerRound)), ForecastAlgorithm.initial()).forecastDetails();
 
         assertThat(details).extracting(ForecastDetail::teamRank).containsExactly(3, 10);
         assertThat(details).extracting(ForecastDetail::opponentRank).containsExactly(10, 3);
@@ -78,12 +79,12 @@ class ForecastCalculatorTest {
     @Test
     void keepsNoRankOfATeamWithoutStandings() {
         PointsCalculationEngine engine = mock(PointsCalculationEngine.class);
-        when(engine.calculateTotalPoints(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(engine.calculateTotalPoints(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
         Result next = new Result(2, "League", "A", "B", null, null,
                 LocalDate.of(2026, 1, 8), "NS", false, false, 12, true);
 
         var details = new ForecastCalculator(engine).calculate(LEAGUE, List.of(
-                new CalculationContext(18, "A", "B", 0, 0, next, List.of(), List.of()))).forecastDetails();
+                new CalculationContext(18, "A", "B", 0, 0, next, List.of(), List.of())), ForecastAlgorithm.initial()).forecastDetails();
 
         assertThat(details.getFirst().teamRank()).isNull();
         assertThat(details.getFirst().opponentRank()).isNull();
@@ -96,13 +97,13 @@ class ForecastCalculatorTest {
     @Test
     void subtractsEachOpponentsOwnPointsAfterBothScoresAreCalculated() {
         PointsCalculationEngine engine = mock(PointsCalculationEngine.class);
-        when(engine.calculateTotalPoints(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(engine.calculateTotalPoints(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
         Result next = new Result(2, "League", "A", "B", null, null,
                 LocalDate.of(2026, 1, 8), "NS", false, false, 2, true);
         CalculationContext a = new CalculationContext(2, "A", "B", 30, 10, next, List.of(), List.of(), "<p>A</p>");
         CalculationContext b = new CalculationContext(2, "B", "A", -5, 5, next, List.of(), List.of(), "<p>B</p>");
 
-        var details = new ForecastCalculator(engine).calculate(LEAGUE, List.of(a, b)).forecastDetails();
+        var details = new ForecastCalculator(engine).calculate(LEAGUE, List.of(a, b), ForecastAlgorithm.initial()).forecastDetails();
 
         assertThat(details).hasSize(2);
         assertThat(details.getFirst().totalOwnPoints()).isEqualTo(40);

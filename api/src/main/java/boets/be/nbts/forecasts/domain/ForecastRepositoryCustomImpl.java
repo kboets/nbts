@@ -26,8 +26,9 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
     private final MongoTemplate mongoTemplate;
 
     @Override
-    public Page<RoundForecastDetail> findForecastDetailsAbovePoints(int minPoints, Pageable pageable) {
+    public Page<RoundForecastDetail> findForecastDetailsAbovePoints(String algorithm, int minPoints, Pageable pageable) {
         List<AggregationOperation> filter = List.of(
+                ofAlgorithm(algorithm),
                 unwind("forecasts"),
                 unwind(DETAIL),
                 match(Criteria.where(TOTAL_POINTS).gt(minPoints)));
@@ -47,9 +48,10 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
     }
 
     @Override
-    public Page<RoundForecastDetail> findHighestForecastDetailPerRound(Pageable pageable) {
+    public Page<RoundForecastDetail> findHighestForecastDetailPerRound(String algorithm, Pageable pageable) {
         // One document per detail, grouped back per stored round (_id = ForecastRound), keeping only the best detail.
         List<AggregationOperation> perRound = List.of(
+                ofAlgorithm(algorithm),
                 unwind("forecasts"),
                 unwind(DETAIL),
                 sort(Sort.by(Sort.Direction.DESC, TOTAL_POINTS)),
@@ -72,7 +74,8 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
     }
 
     @Override
-    public Page<RoundForecastDetail> findNextRoundForecastDetails(LocalDate fromDate, Integer minPoints, Pageable pageable) {
+    public Page<RoundForecastDetail> findNextRoundForecastDetails(String algorithm, LocalDate fromDate, Integer minPoints,
+                                                                  Pageable pageable) {
         Criteria upcoming = Criteria.where(DETAIL + ".nextMatchDate").gte(fromDate);
         if (minPoints != null) {
             upcoming = upcoming.and(TOTAL_POINTS).gte(minPoints);
@@ -82,6 +85,7 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
         // Matches before fromDate are dropped, so a league whose latest round is already played (e.g. between
         // seasons, or before its next forecast is calculated) does not show stale forecasts.
         List<AggregationOperation> nextRounds = List.of(
+                ofAlgorithm(algorithm),
                 sort(Sort.by(Sort.Direction.DESC, "_id.season", "_id.round")),
                 group("_id.leagueId").first("_id").as("forecastRound").first("forecasts").as("forecasts"),
                 unwind("forecasts"),
@@ -120,8 +124,9 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
     }
 
     @Override
-    public List<ForecastRound> findRoundsBelowPoints(int minPoints, LocalDate lastMatchBefore) {
+    public List<ForecastRound> findRoundsBelowPoints(String algorithm, int minPoints, LocalDate lastMatchBefore) {
         Aggregation aggregation = Aggregation.newAggregation(
+                ofAlgorithm(algorithm),
                 unwind("forecasts"),
                 unwind(DETAIL),
                 group("_id")
@@ -132,6 +137,10 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
                 .getMappedResults().stream()
                 .map(RoundRow::id)
                 .toList();
+    }
+
+    private static AggregationOperation ofAlgorithm(String algorithm) {
+        return match(Criteria.where("_id.algorithm").is(algorithm));
     }
 
     /**

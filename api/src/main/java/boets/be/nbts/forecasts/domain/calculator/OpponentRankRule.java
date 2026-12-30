@@ -1,5 +1,6 @@
 package boets.be.nbts.forecasts.domain.calculator;
 
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
 import boets.be.nbts.results.domain.models.Result;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -11,13 +12,14 @@ import org.springframework.stereotype.Component;
  * ex if there are 20 teams and the opponent is ranked 5th, the team will get 15 points.
  * If the team loses, the points deducted are equal to the rank of the opponent team.
  * ex if there are 20 teams and the opponent is ranked 5th, the team will lose 5 points.
+ * These points are the same for every algorithm.
  */
 @Component
 @Order(2)
 public class OpponentRankRule implements PointsCalculationRule {
 
     @Override
-    public CalculationContext calculatePoints(CalculationContext context) {
+    public CalculationContext calculatePoints(CalculationContext context, ForecastAlgorithm algorithm) {
         int points = 0;
         int totalTeams = context.totalTeams();
         for (Result match : context.previousResults()) {

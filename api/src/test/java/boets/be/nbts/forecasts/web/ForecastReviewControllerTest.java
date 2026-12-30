@@ -38,10 +38,10 @@ class ForecastReviewControllerTest {
 
     @Test
     void returnsReviewsPaginatedAndFlattened() {
-        ForecastReview review = new ForecastReview(new ForecastReviewId(144, 2026, 11, "Gent"), "Jupiler Pro League",
+        ForecastReview review = new ForecastReview(new ForecastReviewId("initial", 144, 2026, 11, "Gent"), "Jupiler Pro League",
                 "BE", 501, LocalDate.of(2026, 12, 13), "Gent", "Kortrijk", true, 2, 15, 180, 3, 1, MatchOutcome.WIN,
                 true, Instant.parse("2026-12-19T06:00:00Z"));
-        when(forecastReviewQueryService.getReviews(ReviewFilter.ALL, PageRequest.of(1, 5)))
+        when(forecastReviewQueryService.getReviews(new ReviewFilter("initial", null, null, null), PageRequest.of(1, 5)))
                 .thenReturn(new PageImpl<>(List.of(review), PageRequest.of(1, 5), 6));
 
         restTestClient.get().uri("/api/forecasts/reviews?page=1&size=5")
@@ -68,10 +68,10 @@ class ForecastReviewControllerTest {
 
     @Test
     void passesLeagueOutcomeAndPointsFiltersAndClampsThePageSize() {
-        when(forecastReviewQueryService.getReviews(new ReviewFilter(144, MatchOutcome.DRAW, 180), PageRequest.of(0, 100)))
+        when(forecastReviewQueryService.getReviews(new ReviewFilter("other", 144, MatchOutcome.DRAW, 180), PageRequest.of(0, 100)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 100), 0));
 
-        restTestClient.get().uri("/api/forecasts/reviews?page=-1&size=500&leagueId=144&outcome=DRAW&minPoints=180")
+        restTestClient.get().uri("/api/forecasts/reviews?page=-1&size=500&algorithm=other&leagueId=144&outcome=DRAW&minPoints=180")
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -88,7 +88,7 @@ class ForecastReviewControllerTest {
     @Test
     void returnsTheSummary() {
         OutcomeCounts counts = new OutcomeCounts(4, 3, 2, 1, 0, 1, new BigDecimal("66.7"));
-        when(forecastReviewQueryService.getSummary(null)).thenReturn(new ForecastReviewSummary(counts,
+        when(forecastReviewQueryService.getSummary("initial", null)).thenReturn(new ForecastReviewSummary(counts,
                 List.of(new LeagueSummary(144, "Jupiler Pro League", "BE", counts)),
                 List.of(new PointsRangeSummary(240, null, counts))));
 
@@ -107,11 +107,11 @@ class ForecastReviewControllerTest {
 
     @Test
     void returnsOneReviewedRoundPerLeague() {
-        ForecastReview review = new ForecastReview(new ForecastReviewId(144, 2026, 14, "Gent"), "Jupiler Pro League",
+        ForecastReview review = new ForecastReview(new ForecastReviewId("initial", 144, 2026, 14, "Gent"), "Jupiler Pro League",
                 "BE", 501, LocalDate.of(2026, 12, 13), "Gent", "Kortrijk", true, 2, 15, 180, 3, 1, MatchOutcome.WIN,
                 true, Instant.parse("2026-12-19T06:00:00Z"));
         OutcomeCounts counts = new OutcomeCounts(1, 1, 1, 0, 0, 0, new BigDecimal("100.0"));
-        when(forecastReviewQueryService.getRoundReviews(1)).thenReturn(new RoundReviews(1, true, List.of(
+        when(forecastReviewQueryService.getRoundReviews("initial", 1)).thenReturn(new RoundReviews(1, true, List.of(
                 new RoundReviews.LeagueRound(144, "Jupiler Pro League", "BE", 2026, 14, counts, List.of(review),
                         List.of(new RoundReviews.SkippedRound(2026, 15))))));
 
@@ -133,7 +133,7 @@ class ForecastReviewControllerTest {
 
     @Test
     void returnsTheMostRecentRoundsByDefaultAndNeverStepsForward() {
-        when(forecastReviewQueryService.getRoundReviews(0)).thenReturn(new RoundReviews(0, false, List.of()));
+        when(forecastReviewQueryService.getRoundReviews("initial", 0)).thenReturn(new RoundReviews(0, false, List.of()));
 
         restTestClient.get().uri("/api/forecasts/reviews/rounds").exchange()
                 .expectStatus().isOk().expectBody().jsonPath("$.back").isEqualTo(0);
@@ -144,7 +144,7 @@ class ForecastReviewControllerTest {
     @Test
     void returnsTheSummaryOfTheForecastsWithAtLeastTheMinimumPoints() {
         OutcomeCounts counts = new OutcomeCounts(1, 1, 1, 0, 0, 0, new BigDecimal("100.0"));
-        when(forecastReviewQueryService.getSummary(200)).thenReturn(new ForecastReviewSummary(counts, List.of(), List.of()));
+        when(forecastReviewQueryService.getSummary("initial", 200)).thenReturn(new ForecastReviewSummary(counts, List.of(), List.of()));
 
         restTestClient.get().uri("/api/forecasts/reviews/summary?minPoints=200")
                 .exchange()

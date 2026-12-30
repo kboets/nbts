@@ -1,6 +1,8 @@
 package boets.be.nbts.forecasts.domain;
 
 import boets.be.nbts.forecasts.ingestion.ForecastRawData;
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithmService;
 import boets.be.nbts.forecasts.domain.calculator.CalculationContext;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastRound;
@@ -30,10 +32,11 @@ public class ForecastService {
     private final ForecastRepository forecastRepository;
     private final ForecastCalculator forecastCalculator;
     private final ResultForecastApi resultForecastApi;
+    private final ForecastAlgorithmService forecastAlgorithmService;
 
     /**
-     * Forecast the round to forecast of a league, unless that is not needed or not possible:
-     * the round is already forecasted, it has already started, or there are not enough results yet.
+     * Forecast the round to forecast of a league with every algorithm, unless that is not needed or not possible:
+     * the round is already forecasted with all algorithms, it has already started, or there are not enough results yet.
      * @param rawData - ForecastRawData containing the collected data of a specific league
      */
     public void forecastRound(ForecastRawData rawData) {
@@ -52,50 +55,59 @@ public class ForecastService {
             log.info("[FORECASTS] Not enough results to forecast for league {} and round {}, skipping forecasting", rawData.league().name(), rawData.roundToForecast());
             return;
         }
-        createForecast(rawData);
+        createForecasts(rawData);
     }
 
     /**
-     * Calculate the forecast of the round to forecast of a league and store it.
+     * Calculate and store the forecast of the round to forecast of a league, with every stored algorithm that has no
+     * forecast of the round yet. Stored forecasts are left alone.
      * @param rawData - ForecastRawData containing the collected data of a specific league
-     * @return the stored forecast, or empty when no team has enough results and a match in the round
+     * @return the forecasts created, one per algorithm; empty when all algorithms have a forecast already, or when no
+     * team has enough results and a match in the round
      */
-    public Optional<Forecast> createForecast(ForecastRawData rawData) {
+    public List<Forecast> createForecasts(ForecastRawData rawData) {
+        List<ForecastAlgorithm> algorithms = findAlgorithmsWithoutForecast(rawData.league(), rawData.roundToForecast());
+        if (algorithms.isEmpty()) {
+            return List.of();
+        }
         List<CalculationContext> calculationContexts = prepareDataForForecasting(rawData);
         if (calculationContexts.isEmpty()) {
             log.info("[FORECASTS] No team of league {} has enough results and a match in round {}, skipping forecasting", rawData.league().name(), rawData.roundToForecast());
-            return Optional.empty();
+            return List.of();
         }
-        Forecast forecast = forecastCalculator.calculate(rawData.league(), calculationContexts);
-        ForecastRound forecastRound = new ForecastRound(forecast.round(), rawData.league().leagueId(), rawData.league().season());
-        saveForecast(forecastRound, List.of(forecast));
-        log.info("[FORECASTS] Forecast successful created for league and round : {}, {}", rawData.league().name(), forecast.round());
-        return Optional.of(forecast);
+        List<Forecast> forecasts = new ArrayList<>();
+        for (ForecastAlgorithm algorithm : algorithms) {
+            Forecast forecast = forecastCalculator.calculate(rawData.league(), calculationContexts, algorithm);
+            saveForecast(forecastRound(algorithm, rawData.league(), forecast.round()), List.of(forecast));
+            log.info("[FORECASTS] Forecast successful created for league, round and algorithm : {}, {}, {}", rawData.league().name(), forecast.round(), algorithm.name());
+            forecasts.add(forecast);
+        }
+        return forecasts;
     }
 
     /**
-     * Get all forecast details with more than {@value #TOP_FORECAST_MIN_POINTS} total points, highest first.
+     * Get all forecast details of an algorithm with more than {@value #TOP_FORECAST_MIN_POINTS} total points, highest first.
      * Each returned forecast contains exactly one forecast detail.
      */
-    public Page<Forecast> getTopForecasts(Pageable pageable) {
-        return withRanks(forecastRepository.findForecastDetailsAbovePoints(TOP_FORECAST_MIN_POINTS, pageable));
+    public Page<Forecast> getTopForecasts(String algorithm, Pageable pageable) {
+        return withRanks(forecastRepository.findForecastDetailsAbovePoints(algorithm, TOP_FORECAST_MIN_POINTS, pageable));
     }
 
     /**
-     * Get the forecast detail with the highest total points of every round, highest first.
+     * Get the forecast detail with the highest total points of every round of an algorithm, highest first.
      * Each returned forecast contains exactly one forecast detail.
      */
-    public Page<Forecast> getHighestForecastPerRound(Pageable pageable) {
-        return withRanks(forecastRepository.findHighestForecastDetailPerRound(pageable));
+    public Page<Forecast> getHighestForecastPerRound(String algorithm, Pageable pageable) {
+        return withRanks(forecastRepository.findHighestForecastDetailPerRound(algorithm, pageable));
     }
 
     /**
-     * Get all forecast details of the next round of every league whose match is today or later,
+     * Get all forecast details of an algorithm of the next round of every league whose match is today or later,
      * highest total points first. Each returned forecast contains exactly one forecast detail.
      * @param minPoints - only forecasts with at least this many total points, or null for all forecasts
      */
-    public Page<Forecast> getNextRoundForecasts(Integer minPoints, Pageable pageable) {
-        return withRanks(forecastRepository.findNextRoundForecastDetails(LocalDate.now(), minPoints, pageable));
+    public Page<Forecast> getNextRoundForecasts(String algorithm, Integer minPoints, Pageable pageable) {
+        return withRanks(forecastRepository.findNextRoundForecastDetails(algorithm, LocalDate.now(), minPoints, pageable));
     }
 
     private Page<Forecast> withRanks(Page<RoundForecastDetail> details) {
@@ -104,8 +116,8 @@ public class ForecastService {
                 detail.toForecast(missingRanks.fillIn(detail.forecastRound(), detail.forecastDetail())));
     }
 
-    public List<Forecast> getForecasts(int leagueId, int round, int season) {
-        ForecastRound forecastRound = new ForecastRound(round, leagueId, season);
+    public List<Forecast> getForecasts(String algorithm, int leagueId, int round, int season) {
+        ForecastRound forecastRound = new ForecastRound(algorithm, round, leagueId, season);
         MissingRanks missingRanks = new MissingRanks(resultForecastApi);
         return forecastRepository.findById(forecastRound)
                 .map(ForecastEntity::forecasts)
@@ -122,19 +134,29 @@ public class ForecastService {
     }
 
     /**
-     * Check if the forecast for the given league and round has already been calculated and stored in the database.
+     * Check if the forecasts for the given league and round have already been calculated with every stored algorithm.
      * @param rawData - ForecastRawData containing the league and round information
-     * @return true if the forecast has already been calculated, false otherwise
+     * @return true if no algorithm misses its forecast, false otherwise
      */
     public boolean isForecastAlreadyCalculated(ForecastRawData rawData) {
         return isForecastAlreadyCalculated(rawData.league(), rawData.roundToForecast());
     }
 
     /**
-     * Check if the forecast for the given league and round has already been calculated and stored in the database.
+     * Check if the forecasts for the given league and round have already been calculated with every stored algorithm.
      */
     public boolean isForecastAlreadyCalculated(ForecastLeague league, int round) {
-        return forecastRepository.existsById(new ForecastRound(round, league.leagueId(), league.season()));
+        return findAlgorithmsWithoutForecast(league, round).isEmpty();
+    }
+
+    private List<ForecastAlgorithm> findAlgorithmsWithoutForecast(ForecastLeague league, int round) {
+        return forecastAlgorithmService.getAlgorithms().stream()
+                .filter(algorithm -> !forecastRepository.existsById(forecastRound(algorithm, league, round)))
+                .toList();
+    }
+
+    private static ForecastRound forecastRound(ForecastAlgorithm algorithm, ForecastLeague league, int round) {
+        return new ForecastRound(algorithm.name(), round, league.leagueId(), league.season());
     }
 
     /**

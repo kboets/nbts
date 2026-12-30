@@ -1,5 +1,6 @@
 package boets.be.nbts.forecasts.domain.calculator;
 
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
 import boets.be.nbts.results.domain.models.Result;
 import boets.be.nbts.results.domain.models.RoundStandings;
 import boets.be.nbts.results.domain.models.Standing;
@@ -29,10 +30,10 @@ class HtmlDefinerRuleTest {
         Result match = result("Team A & B", "Opp <onent>", false, false);
         CalculationContext context = new CalculationContext(18, "Team A & B", "Opp <onent>", 0, 0,
                 match, List.of(), List.of());
-        CalculationContext scored = new NextMatchRule().calculatePoints(context);
+        CalculationContext scored = new NextMatchRule().calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(scored.teamScore()).isEqualTo(10);
-        assertThat(new HtmlDefinerRule().calculatePoints(scored).calculationHtml()).contains(
+        assertThat(new HtmlDefinerRule().calculatePoints(scored, ForecastAlgorithm.initial()).calculationHtml()).contains(
                 "<p>Volgende wedstrijd is thuis</p><p><b>Team A &amp; B</b> - Opp &lt;onent&gt;: voeg extra punten toe: 10</p>");
     }
 
@@ -41,20 +42,20 @@ class HtmlDefinerRuleTest {
         Result match = result("Opp <onent>", "Team A & B", false, false);
         CalculationContext context = new CalculationContext(18, "Team A & B", "Opp <onent>", 0, 0,
                 match, List.of(), List.of());
-        CalculationContext scored = new NextMatchRule().calculatePoints(context);
+        CalculationContext scored = new NextMatchRule().calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(scored.teamScore()).isEqualTo(-10);
-        assertThat(new HtmlDefinerRule().calculatePoints(scored).calculationHtml()).contains(
+        assertThat(new HtmlDefinerRule().calculatePoints(scored, ForecastAlgorithm.initial()).calculationHtml()).contains(
                 "<p>Volgende wedstrijd is uit</p><p>Opp &lt;onent&gt; - <b>Team A &amp; B</b>: verminder met malus punten: 10</p>");
     }
 
     @Test
     void handlesMissingOrUnrelatedNextMatch() {
-        assertThat(new HtmlDefinerRule().calculatePoints(context(List.of(), List.of())).calculationHtml())
+        assertThat(new HtmlDefinerRule().calculatePoints(context(List.of(), List.of()), ForecastAlgorithm.initial()).calculationHtml())
                 .doesNotContain("Volgende wedstrijd is", ">Eind score</span>");
         CalculationContext unrelated = new CalculationContext(18, "Team A", "Other", 0, 0,
                 result("Other", "Different", false, false), List.of(), List.of());
-        assertThatThrownBy(() -> new HtmlDefinerRule().calculatePoints(unrelated))
+        assertThatThrownBy(() -> new HtmlDefinerRule().calculatePoints(unrelated, ForecastAlgorithm.initial()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Team A");
     }
@@ -69,7 +70,7 @@ class HtmlDefinerRuleTest {
                 new BaseMatchResultRule(), new OpponentRankRule(), new BoosterRule(),
                 new NextMatchRule(), new HtmlDefinerRule()));
 
-        CalculationContext scored = engine.calculateTotalPoints(context);
+        CalculationContext scored = engine.calculateTotalPoints(context, ForecastAlgorithm.initial());
 
         assertThat(scored.calculationHtml())
                 .containsSubsequence("Berekening thuiswedstrijden", "Eind score thuis wedstrijd : 55",
@@ -81,10 +82,50 @@ class HtmlDefinerRuleTest {
     }
 
     @Test
+    void takesAllPointsAndTheExplanationFromTheAlgorithm() {
+        ForecastAlgorithm algorithm = new ForecastAlgorithm("other",
+                new ForecastAlgorithm.MatchPoints(41, 7, -13), new ForecastAlgorithm.MatchPoints(53, 11, -17),
+                new ForecastAlgorithm.NextMatchPoints(19, -23), new ForecastAlgorithm.BoosterPoints(29, 14));
+        List<Result> matches = List.of(
+                result("Team A", "B", true, false), result("Team A", "B", false, true), result("Team A", "B", false, false),
+                result("B", "Team A", false, true), result("B", "Team A", true, false), result("B", "Team A", false, false));
+        CalculationContext context = new CalculationContext(18, "Team A", "Next", 0, 0,
+                result("Next", "Team A", false, false), matches,
+                List.of(new RoundStandings(1, List.of(standing("B", 3)))));
+        PointsCalculationEngine engine = new PointsCalculationEngine(List.of(
+                new BaseMatchResultRule(), new OpponentRankRule(), new BoosterRule(),
+                new NextMatchRule(), new HtmlDefinerRule()));
+
+        CalculationContext scored = engine.calculateTotalPoints(context, algorithm);
+
+        // home: (41 + 15 + 29) + (-13 - 3 - 14) + (7 + 15) = 77, away: (53 + 15 + 29) + (-17 - 3 - 14) + (11 + 15) = 89
+        assertThat(scored.teamScore() + scored.opponentRankScore()).isEqualTo(77 + 89 - 23);
+        assertThat(scored.calculationHtml())
+                .contains("41 punten", "-13 punten", "7 punten", "53 punten", "-17 punten", "11 punten",
+                        "booster 1=29", "booster 2=14", "verminder met malus punten: 23")
+                .doesNotContain("booster 1=20", "booster 2=10")
+                .endsWith("<p>77 + 89 - 23 = <b>143</b></p>");
+    }
+
+    @Test
+    void keepsTheExplanationOfTheInitialAlgorithm() {
+        String html = new HtmlDefinerRule().calculatePoints(context(List.of(), List.of()), ForecastAlgorithm.initial())
+                .calculationHtml().replace('\u00a0', ' ').replaceAll("<[^>]+>", "").replaceAll(" +", " ");
+
+        assertThat(html).contains(
+                "Winst: 20 punten + (aantal teams - rank tegenstrever) + booster (booster 1=20, booster 2=10)",
+                "Verlies : -10 punten - (rank tegenstrever) - negatieve booster (booster 1=20, booster 2=10)",
+                "gelijkspel: 5 punten + (aantal teams - rank tegenstrever)",
+                "Winst: 30 punten + (aantal teams - rank tegenstrever) + booster (booster 1=20, booster 2=10)",
+                "Verlies: -5 punten - (rank tegenstrever) - negatieve booster (booster 1=20, booster 2=10)",
+                "Gelijkspel: 10 punten + (aantal teams - rank tegenstrever)");
+    }
+
+    @Test
     void showsZeroSubtotalsAndAwayMalusWithoutPreviousGames() {
         CalculationContext context = new CalculationContext(18, "Team A", "B", 0, 0,
                 result("B", "Team A", false, false), List.of(), List.of());
-        assertThat(new HtmlDefinerRule().calculatePoints(context).calculationHtml())
+        assertThat(new HtmlDefinerRule().calculatePoints(context, ForecastAlgorithm.initial()).calculationHtml())
                 .endsWith("<p>0 + 0 - 10 = <b>-10</b></p>");
     }
 
@@ -97,7 +138,7 @@ class HtmlDefinerRuleTest {
                 result("Team A", "E", true, false));
         CalculationContext context = context(matches, List.of(standing("B & C", 3), standing("D", 5), standing("E", 8)));
 
-        CalculationContext result = new HtmlDefinerRule().calculatePoints(context);
+        CalculationContext result = new HtmlDefinerRule().calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(result.calculationHtml())
                 .contains("<p><small><b>1. Winst tegen B &amp; C (01/01/2026)</b></small></p>")
@@ -117,7 +158,7 @@ class HtmlDefinerRuleTest {
                 result("Team A", "D", false, true));
         CalculationContext context = context(matches, List.of(standing("B", 3), standing("C", 5), standing("D", 8)));
 
-        assertThat(new HtmlDefinerRule().calculatePoints(context).calculationHtml())
+        assertThat(new HtmlDefinerRule().calculatePoints(context, ForecastAlgorithm.initial()).calculationHtml())
                 .contains("Score: -10 - 3 - 20 (booster) = -33")
                 .contains("Score: 5 + (18 - 5) = 18")
                 .contains("Score: -10 - 8 = -18")
@@ -127,9 +168,9 @@ class HtmlDefinerRuleTest {
     @Test
     void usesTheSameFallbackForMissingStandingsAsTheScoringRule() {
         CalculationContext context = context(List.of(result("Team A", "Unknown", true, false)), List.of());
-        CalculationContext scored = new OpponentRankRule().calculatePoints(context);
+        CalculationContext scored = new OpponentRankRule().calculatePoints(context, ForecastAlgorithm.initial());
         assertThat(scored.opponentRankScore()).isEqualTo(18);
-        assertThat(new HtmlDefinerRule().calculatePoints(scored).calculationHtml())
+        assertThat(new HtmlDefinerRule().calculatePoints(scored, ForecastAlgorithm.initial()).calculationHtml())
                 .contains("Score: 20 + (18 - 0) + 20 (booster) = 58");
     }
 
@@ -138,9 +179,9 @@ class HtmlDefinerRuleTest {
         CalculationContext context = context(List.of(
                 result("Team A", "B", false, false),
                 result("Team A", "C", false, true)), List.of(standing("B", 3), standing("C", 5)));
-        assertThat(new HtmlDefinerRule().calculatePoints(context).calculationHtml())
+        assertThat(new HtmlDefinerRule().calculatePoints(context, ForecastAlgorithm.initial()).calculationHtml())
                 .contains("Score: -10 - 5 - 10 (booster) = -25");
-        assertThat(new HtmlDefinerRule().calculatePoints(context(List.of(), List.of())).calculationHtml())
+        assertThat(new HtmlDefinerRule().calculatePoints(context(List.of(), List.of()), ForecastAlgorithm.initial()).calculationHtml())
                 .contains("Berekening thuiswedstrijden")
                 .contains("<p><b>Eind score thuis wedstrijd : 0</b></p>")
                 .doesNotContain("Score:");
@@ -155,7 +196,7 @@ class HtmlDefinerRuleTest {
                 result("E", "Team A", false, true)),
                 List.of(standing("B & C", 3), standing("D", 5), standing("E", 8)));
 
-        CalculationContext scored = new HtmlDefinerRule().calculatePoints(context);
+        CalculationContext scored = new HtmlDefinerRule().calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(scored.calculationHtml())
                 .contains("<p><small><b>1. Verlies tegen B &amp; C (01/01/2026)</b></small></p>")
@@ -172,10 +213,10 @@ class HtmlDefinerRuleTest {
         CalculationContext context = context(List.of(
                 result("Unknown", "Team A", false, true),
                 result("Draw", "Team A", false, false)), List.of(standing("Draw", 5)));
-        assertThat(new HtmlDefinerRule().calculatePoints(context).calculationHtml())
+        assertThat(new HtmlDefinerRule().calculatePoints(context, ForecastAlgorithm.initial()).calculationHtml())
                 .contains("Score: 30 + (18 - 0) + 20 (booster) = 68")
                 .contains("Score: 10 + (18 - 5) = 23");
-        assertThat(new HtmlDefinerRule().calculatePoints(context(List.of(), List.of())).calculationHtml())
+        assertThat(new HtmlDefinerRule().calculatePoints(context(List.of(), List.of()), ForecastAlgorithm.initial()).calculationHtml())
                 .contains("Berekening uitwedstrijden")
                 .contains("<p><b>Eind score uit wedstrijd : 0</b></p>")
                 .doesNotContain("Score:");

@@ -53,31 +53,33 @@ public class ForecastReviewQueryService {
     }
 
     private static ForecastReview withRanks(ForecastReview review, MissingRanks missingRanks) {
-        ForecastRound round = new ForecastRound(review.id().round(), review.id().leagueId(), review.id().season());
+        ForecastRound round = new ForecastRound(review.id().algorithm(), review.id().round(), review.id().leagueId(),
+                review.id().season());
         return review.withRanks(missingRanks.rank(round, review.team(), review.teamRank()),
                 missingRanks.rank(round, review.opponent(), review.opponentRank()));
     }
 
     /**
-     * How the reviewed forecasts turned out: all of them, or only those of forecasts with at least {@code minPoints}
+     * How the reviewed forecasts of an algorithm turned out: all of them, or only those of forecasts with at least {@code minPoints}
      * points. The reviews are counted in memory: there are a few per round of each league, which stays small.
      */
-    public ForecastReviewSummary getSummary(Integer minPoints) {
+    public ForecastReviewSummary getSummary(String algorithm, Integer minPoints) {
         List<ForecastReview> reviews = forecastReviewRepository.findAll().stream()
+                .filter(review -> review.id().algorithm().equals(algorithm))
                 .filter(review -> minPoints == null || review.forecastPoints() >= minPoints)
                 .toList();
         return new ForecastReviewSummary(OutcomeCounts.of(reviews), perLeague(reviews), perPointsRange(reviews));
     }
 
     /**
-     * One reviewed round of every league. With {@code back} 0 that is the most recent round of a league that has
+     * One reviewed round of an algorithm of every league. With {@code back} 0 that is the most recent round of a league that has
      * reviews (which may still be in progress: its played matches are reviewed already); with 1 the reviewed round
      * before that, and so on. Rounds without reviews (no forecast with enough points) are skipped, and stepping back
      * continues into the previous season. The skipped rounds are listed with the reviewed round before them.
      * A league with fewer reviewed rounds than that is left out.
      */
-    public RoundReviews getRoundReviews(int back) {
-        Map<Integer, List<ReviewedRound>> roundsPerLeague = forecastReviewRepository.findReviewedRounds().stream()
+    public RoundReviews getRoundReviews(String algorithm, int back) {
+        Map<Integer, List<ReviewedRound>> roundsPerLeague = forecastReviewRepository.findReviewedRounds(algorithm).stream()
                 .collect(Collectors.groupingBy(ReviewedRound::leagueId,
                         Collectors.toCollection(ArrayList::new)));
         roundsPerLeague.values().forEach(rounds -> rounds.sort(ReviewedRound.MOST_RECENT_FIRST));
@@ -89,12 +91,12 @@ public class ForecastReviewQueryService {
         boolean hasOlder = roundsPerLeague.values().stream().anyMatch(rounds -> rounds.size() > back + 1);
 
         MissingRanks missingRanks = new MissingRanks(resultForecastApi);
-        Map<ReviewedRound, List<ForecastReview>> reviewsPerRound = forecastReviewRepository.findByRounds(selected)
+        Map<ReviewedRound, List<ForecastReview>> reviewsPerRound = forecastReviewRepository.findByRounds(algorithm, selected)
                 .stream()
                 .map(review -> withRanks(review, missingRanks))
                 .collect(Collectors.groupingBy(ReviewedRound::of));
         List<ReviewedRound> roundsToSkip = selected.isEmpty() ? List.of() : forecastRepository
-                .findRoundsBelowPoints(ForecastReviewService.REVIEW_MIN_POINTS, LocalDate.now()).stream()
+                .findRoundsBelowPoints(algorithm, ForecastReviewService.REVIEW_MIN_POINTS, LocalDate.now()).stream()
                 .map(round -> new ReviewedRound(round.leagueId(), round.season(), round.round()))
                 .toList();
         List<RoundReviews.LeagueRound> leagues = selected.stream()
