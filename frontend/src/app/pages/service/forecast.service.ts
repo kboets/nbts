@@ -4,6 +4,9 @@ import { Observable } from 'rxjs';
 import { Forecast } from '../shared/models/forecast';
 import { Page } from '../shared/models/page';
 
+/** The algorithm the API always has, and uses when none is asked for. */
+export const DEFAULT_ALGORITHM = 'initial';
+
 @Injectable({
     providedIn: 'root'
 })
@@ -11,9 +14,14 @@ export class ForecastService {
     private baseUrl = '/nbts/api';
     private http = inject(HttpClient);
 
-    /**  retrieve the forecasts for a specific league,round and season */
-    getForecasts(leagueId: number, round: number, season: number): Observable<Forecast[]> {
-        return this.http.get<Forecast[]>(`${this.baseUrl}/forecasts/${leagueId}/${round}/${season}`);
+    /** the names of the algorithms the forecasts are calculated with */
+    getAlgorithms(): Observable<string[]> {
+        return this.http.get<string[]>(`${this.baseUrl}/forecasts/algorithms`);
+    }
+
+    /** retrieve the forecasts of an algorithm for a specific league, round and season */
+    getForecasts(leagueId: number, round: number, season: number, algorithm: string): Observable<Forecast[]> {
+        return this.http.get<Forecast[]>(`${this.baseUrl}/forecasts/${leagueId}/${round}/${season}`, { params: { algorithm } });
     }
 
     /**
