@@ -1,6 +1,8 @@
 package boets.be.nbts.forecasts.web;
 
 import boets.be.nbts.forecasts.domain.ForecastService;
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithmService;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastDetail;
 import boets.be.nbts.forecasts.ingestion.MissingForecastService;
@@ -33,6 +35,23 @@ class ForecastControllerTest {
 
     @MockitoBean
     private MissingForecastService missingForecastService;
+
+    @MockitoBean
+    private ForecastAlgorithmService forecastAlgorithmService;
+
+    @Test
+    void returnsTheNamesOfTheAlgorithms() {
+        ForecastAlgorithm initial = ForecastAlgorithm.initial();
+        when(forecastAlgorithmService.getAlgorithms()).thenReturn(List.of(
+                new ForecastAlgorithm("form", initial.homeMatch(), initial.awayMatch(), initial.nextMatch(), initial.booster()),
+                initial));
+
+        restTestClient.get().uri("/api/forecasts/algorithms")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .json("[\"form\", \"initial\"]");
+    }
 
     @Test
     void calculatesTheMissingForecastsOnlyOnPost() {

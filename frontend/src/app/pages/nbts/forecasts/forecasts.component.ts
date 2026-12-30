@@ -1,14 +1,15 @@
 import {Component, computed, inject, signal} from '@angular/core';
 import {HttpErrorResponse} from '@angular/common/http';
-import {toSignal} from '@angular/core/rxjs-interop';
+import {toObservable, toSignal} from '@angular/core/rxjs-interop';
 import {combineLatest, Observable, of} from 'rxjs';
 import {catchError, map, startWith, switchMap} from 'rxjs/operators';
 import {DialogModule} from 'primeng/dialog';
 import {TabsModule} from 'primeng/tabs';
-import {ForecastService} from '../../service/forecast.service';
+import {DEFAULT_ALGORITHM, ForecastService} from '../../service/forecast.service';
 import {LeagueService} from '../../service/league.service';
 import {ForecastDetail} from '../../shared/models/forecastDetail';
 import {League} from '../../shared/models/league';
+import {ForecastAlgorithmComponent} from './forecast-algorithm.component';
 import {ForecastAllLeaguesComponent} from './forecast-all-leagues.component';
 import {ForecastLeagueComponent} from './forecast-league.component';
 import {LeagueForecasts} from './league-forecasts';
@@ -21,23 +22,30 @@ interface ForecastsState {
 
 /**
  * The forecasts of the current round: of all leagues together, or of one league from a chosen number of points.
- * The forecasts are loaded once, per league, and shared by both tabs.
+ * The forecasts are loaded once per chosen algorithm, per league, and shared by both tabs.
  */
 @Component({
     selector: 'app-forecasts',
     standalone: true,
-    imports: [TabsModule, DialogModule, ForecastAllLeaguesComponent, ForecastLeagueComponent],
+    imports: [TabsModule, DialogModule, ForecastAlgorithmComponent, ForecastAllLeaguesComponent, ForecastLeagueComponent],
     templateUrl: './forecasts.component.html'
 })
 export class ForecastsComponent {
     private leagueService = inject(LeagueService);
     private forecastService = inject(ForecastService);
 
+    /** the algorithm whose forecasts are shown */
+    readonly algorithm = signal(DEFAULT_ALGORITHM);
+    /** all algorithms; empty while loading or when they cannot be loaded: the forecasts of the default one are shown then */
+    readonly algorithms = toSignal(this.forecastService.getAlgorithms().pipe(catchError(() => of<string[]>([]))), { initialValue: [] as string[] });
+    private readonly algorithm$ = toObservable(this.algorithm);
+
     private readonly state = toSignal(
         this.leagueService.getCurrentLeagues().pipe(
             // every league shows up right away and fills in when its own forecasts are loaded
-            switchMap((leagues) => (leagues.length === 0 ? of([]) : combineLatest(sortByName(leagues)
-                .map((league) => this.loadLeague(league))))),
+            switchMap((leagues) => (leagues.length === 0 ? of([]) : this.algorithm$.pipe(
+                switchMap((algorithm) => combineLatest(sortByName(leagues)
+                    .map((league) => this.loadLeague(league, algorithm))))))),
             map((leagues): ForecastsState => ({ loading: false, leagues })),
             catchError((error: HttpErrorResponse) => of<ForecastsState>({ loading: false, leagues: [], error: `Competities konden niet geladen worden (${describeError(error)})` }))
         ),
@@ -58,7 +66,7 @@ export class ForecastsComponent {
         this.calculationVisible.set(true);
     }
 
-    private loadLeague(league: League): Observable<LeagueForecasts> {
+    private loadLeague(league: League, algorithm: string): Observable<LeagueForecasts> {
         const season = Number(league.season);
         const base: LeagueForecasts = {
             leagueId: league.leagueId,
@@ -71,7 +79,7 @@ export class ForecastsComponent {
 
         return this.forecastService.getCurrentRound(league.leagueId, season).pipe(
             switchMap((round) =>
-                this.forecastService.getForecasts(league.leagueId, round, season)
+                this.forecastService.getForecasts(league.leagueId, round, season, algorithm)
                     .pipe(
                         map((forecasts): LeagueForecasts => {
                             const details = forecasts

@@ -2,8 +2,9 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { ForecastsComponent } from './forecasts.component';
+import { ForecastAlgorithmComponent } from './forecast-algorithm.component';
 import { ForecastAllLeaguesComponent } from './forecast-all-leagues.component';
 import { ForecastLeagueComponent } from './forecast-league.component';
 import { ForecastThresholdComponent } from './forecast-threshold.component';
@@ -27,7 +28,7 @@ describe('ForecastsComponent', () => {
             providers: [
                 provideZonelessChangeDetection(),
                 { provide: LeagueService, useValue: { getCurrentLeagues: () => of(leagues) } },
-                { provide: ForecastService, useValue: { getCurrentRound: () => of(7), getForecasts: () => of([]), ...forecastService } }
+                { provide: ForecastService, useValue: { getAlgorithms: () => of(['initial']), getCurrentRound: () => of(7), getForecasts: () => of([]), ...forecastService } }
             ]
         }).compileComponents();
         const fixture = TestBed.createComponent(ForecastsComponent);
@@ -68,7 +69,7 @@ describe('ForecastsComponent', () => {
         expect(sections[1].querySelector('tbody .font-bold')!.textContent).toBe('High');
         // both tabs share the loaded forecasts
         expect(getForecasts).toHaveBeenCalledTimes(2);
-        expect(getForecasts).toHaveBeenCalledWith(1, 7, 2026);
+        expect(getForecasts).toHaveBeenCalledWith(1, 7, 2026, 'initial');
     });
 
     it('shows one league from 160 points, and from another threshold or for another league when chosen', async () => {
@@ -131,6 +132,52 @@ describe('ForecastsComponent', () => {
         expect(teams()).toEqual(['A200']);
         // the other tab keeps its own threshold
         expect(rows(leagueTab(fixture)).length).toBe(2);
+    });
+
+    it('shows the only algorithm as text', async () => {
+        const fixture = await render([league(1, 'League')], {});
+
+        const algorithm = element(fixture, ForecastAlgorithmComponent);
+        expect(algorithm.querySelector('[data-testid="algorithm"]')!.textContent).toBe('initial');
+        expect(algorithm.querySelector('p-select')).toBeNull();
+    });
+
+    it('shows the forecasts of the default algorithm when the algorithms cannot be loaded', async () => {
+        const fixture = await render([league(1, 'League')], {
+            getAlgorithms: () => throwError(() => new HttpErrorResponse({ status: 500 })),
+            getForecasts: () => of([forecast([detail('Team A', 242)])])
+        });
+
+        expect(element(fixture, ForecastAlgorithmComponent).textContent).toContain('initial');
+        expect(rows(allTab(fixture)).length).toBe(1);
+    });
+
+    it('chooses between several algorithms and keeps the chosen league and threshold', async () => {
+        const slow = new Subject<object[]>();
+        const fixture = await render([league(1, 'A League'), league(2, 'B League')], {
+            getAlgorithms: () => of(['form', 'initial', 'slow']),
+            getForecasts: (leagueId: number, _round: number, _season: number, algorithm: string) => (algorithm === 'slow' ? slow : of([forecast([detail(algorithm + leagueId, 120)])]))
+        });
+        const choice = fixture.debugElement.query(By.directive(ForecastAlgorithmComponent)).componentInstance as ForecastAlgorithmComponent;
+        const leagueComponent = fixture.debugElement.query(By.directive(ForecastLeagueComponent)).componentInstance as ForecastLeagueComponent;
+        const teams = () => rows(leagueTab(fixture)).map((cells) => cells[1]);
+        expect(element(fixture, ForecastAlgorithmComponent).querySelector('p-select')!.textContent).toContain('initial');
+        leagueComponent.selectedLeagueId.set(2);
+        leagueComponent.threshold.set(100);
+        await fixture.whenStable();
+        expect(teams()).toEqual(['initial2 - Opponent']);
+
+        // the forecasts of the previous algorithm are gone while the new ones load
+        choice.algorithm.set('slow');
+        await fixture.whenStable();
+        expect(leagueTab(fixture).textContent).toContain('Voorspellingen laden...');
+
+        choice.algorithm.set('form');
+        await fixture.whenStable();
+        // an answer that comes too late is ignored
+        slow.next([forecast([detail('slow', 200)])]);
+        await fixture.whenStable();
+        expect(teams()).toEqual(['form2 - Opponent']);
     });
 
     it('opens and closes the score calculation of a forecast', async () => {
