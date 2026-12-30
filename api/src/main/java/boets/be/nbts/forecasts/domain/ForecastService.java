@@ -71,35 +71,36 @@ public class ForecastService {
         }
         ForecastAlgorithm algorithm = forecastAlgorithmService.getAlgorithm(ForecastAlgorithm.INITIAL);
         Forecast forecast = forecastCalculator.calculate(rawData.league(), calculationContexts, algorithm);
-        ForecastRound forecastRound = new ForecastRound(forecast.round(), rawData.league().leagueId(), rawData.league().season());
+        ForecastRound forecastRound = new ForecastRound(algorithm.name(), forecast.round(),
+                rawData.league().leagueId(), rawData.league().season());
         saveForecast(forecastRound, List.of(forecast));
         log.info("[FORECASTS] Forecast successful created for league and round : {}, {}", rawData.league().name(), forecast.round());
         return Optional.of(forecast);
     }
 
     /**
-     * Get all forecast details with more than {@value #TOP_FORECAST_MIN_POINTS} total points, highest first.
+     * Get all forecast details of an algorithm with more than {@value #TOP_FORECAST_MIN_POINTS} total points, highest first.
      * Each returned forecast contains exactly one forecast detail.
      */
-    public Page<Forecast> getTopForecasts(Pageable pageable) {
-        return withRanks(forecastRepository.findForecastDetailsAbovePoints(TOP_FORECAST_MIN_POINTS, pageable));
+    public Page<Forecast> getTopForecasts(String algorithm, Pageable pageable) {
+        return withRanks(forecastRepository.findForecastDetailsAbovePoints(algorithm, TOP_FORECAST_MIN_POINTS, pageable));
     }
 
     /**
-     * Get the forecast detail with the highest total points of every round, highest first.
+     * Get the forecast detail with the highest total points of every round of an algorithm, highest first.
      * Each returned forecast contains exactly one forecast detail.
      */
-    public Page<Forecast> getHighestForecastPerRound(Pageable pageable) {
-        return withRanks(forecastRepository.findHighestForecastDetailPerRound(pageable));
+    public Page<Forecast> getHighestForecastPerRound(String algorithm, Pageable pageable) {
+        return withRanks(forecastRepository.findHighestForecastDetailPerRound(algorithm, pageable));
     }
 
     /**
-     * Get all forecast details of the next round of every league whose match is today or later,
+     * Get all forecast details of an algorithm of the next round of every league whose match is today or later,
      * highest total points first. Each returned forecast contains exactly one forecast detail.
      * @param minPoints - only forecasts with at least this many total points, or null for all forecasts
      */
-    public Page<Forecast> getNextRoundForecasts(Integer minPoints, Pageable pageable) {
-        return withRanks(forecastRepository.findNextRoundForecastDetails(LocalDate.now(), minPoints, pageable));
+    public Page<Forecast> getNextRoundForecasts(String algorithm, Integer minPoints, Pageable pageable) {
+        return withRanks(forecastRepository.findNextRoundForecastDetails(algorithm, LocalDate.now(), minPoints, pageable));
     }
 
     private Page<Forecast> withRanks(Page<RoundForecastDetail> details) {
@@ -108,8 +109,8 @@ public class ForecastService {
                 detail.toForecast(missingRanks.fillIn(detail.forecastRound(), detail.forecastDetail())));
     }
 
-    public List<Forecast> getForecasts(int leagueId, int round, int season) {
-        ForecastRound forecastRound = new ForecastRound(round, leagueId, season);
+    public List<Forecast> getForecasts(String algorithm, int leagueId, int round, int season) {
+        ForecastRound forecastRound = new ForecastRound(algorithm, round, leagueId, season);
         MissingRanks missingRanks = new MissingRanks(resultForecastApi);
         return forecastRepository.findById(forecastRound)
                 .map(ForecastEntity::forecasts)
@@ -135,10 +136,11 @@ public class ForecastService {
     }
 
     /**
-     * Check if the forecast for the given league and round has already been calculated and stored in the database.
+     * Check if the forecast for the given league and round has already been calculated with the initial algorithm and
+     * stored in the database.
      */
     public boolean isForecastAlreadyCalculated(ForecastLeague league, int round) {
-        return forecastRepository.existsById(new ForecastRound(round, league.leagueId(), league.season()));
+        return forecastRepository.existsById(new ForecastRound(ForecastAlgorithm.INITIAL, round, league.leagueId(), league.season()));
     }
 
     /**

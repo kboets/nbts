@@ -82,11 +82,11 @@ class ForecastServiceTest {
     void getNextRoundForecasts_shouldOnlyAskForMatchesFromTodayWithTheMinimumPoints() {
         PageRequest pageRequest = PageRequest.of(0, 20);
         Page<RoundForecastDetail> page = new PageImpl<>(List.of(
-                new RoundForecastDetail(new ForecastRound(7, 1, 2026), "Allsvenskan", "SE", forecastDetail("A", "B", 2, 15))),
+                new RoundForecastDetail(new ForecastRound("initial", 7, 1, 2026), "Allsvenskan", "SE", forecastDetail("A", "B", 2, 15))),
                 pageRequest, 1);
-        when(forecastRepository.findNextRoundForecastDetails(LocalDate.now(), 100, pageRequest)).thenReturn(page);
+        when(forecastRepository.findNextRoundForecastDetails("initial", LocalDate.now(), 100, pageRequest)).thenReturn(page);
 
-        assertThat(forecastService.getNextRoundForecasts(100, pageRequest)).isEqualTo(new PageImpl<>(List.of(
+        assertThat(forecastService.getNextRoundForecasts("initial", 100, pageRequest)).isEqualTo(new PageImpl<>(List.of(
                 new Forecast("Allsvenskan", "SE", 7, List.of(forecastDetail("A", "B", 2, 15)))), pageRequest, 1));
         // both ranks are stored: no need to look them up
         verifyNoInteractions(resultForecastApi);
@@ -96,20 +96,20 @@ class ForecastServiceTest {
     void pagedForecasts_shouldLookUpMissingRanksInTheStandingsOfTheirLeagueAndSeason() {
         PageRequest pageRequest = PageRequest.of(0, 20);
         Page<RoundForecastDetail> page = new PageImpl<>(List.of(
-                new RoundForecastDetail(new ForecastRound(7, 1, 2026), "Allsvenskan", "SE", forecastDetail("A", "B", null, null)),
-                new RoundForecastDetail(new ForecastRound(8, 1, 2026), "Allsvenskan", "SE", forecastDetail("B", "A", null, null)),
-                new RoundForecastDetail(new ForecastRound(7, 2, 2025), "Other", "NL", forecastDetail("A", "B", null, null))),
+                new RoundForecastDetail(new ForecastRound("initial", 7, 1, 2026), "Allsvenskan", "SE", forecastDetail("A", "B", null, null)),
+                new RoundForecastDetail(new ForecastRound("initial", 8, 1, 2026), "Allsvenskan", "SE", forecastDetail("B", "A", null, null)),
+                new RoundForecastDetail(new ForecastRound("initial", 7, 2, 2025), "Other", "NL", forecastDetail("A", "B", null, null))),
                 pageRequest, 3);
-        when(forecastRepository.findForecastDetailsAbovePoints(100, pageRequest)).thenReturn(page);
-        when(forecastRepository.findHighestForecastDetailPerRound(pageRequest)).thenReturn(page);
-        when(forecastRepository.findNextRoundForecastDetails(LocalDate.now(), null, pageRequest)).thenReturn(page);
+        when(forecastRepository.findForecastDetailsAbovePoints("initial", 100, pageRequest)).thenReturn(page);
+        when(forecastRepository.findHighestForecastDetailPerRound("initial", pageRequest)).thenReturn(page);
+        when(forecastRepository.findNextRoundForecastDetails("initial", LocalDate.now(), null, pageRequest)).thenReturn(page);
         when(resultForecastApi.findStoredStandingsPerRound(1, 2026)).thenReturn(List.of(
                 standings(7, "A", "B"), standings(8, "B", "A")));
         when(resultForecastApi.findStoredStandingsPerRound(2, 2025)).thenReturn(List.of(standings(6, "X", "Y", "B")));
 
-        for (Page<Forecast> forecasts : List.of(forecastService.getTopForecasts(pageRequest),
-                forecastService.getHighestForecastPerRound(pageRequest),
-                forecastService.getNextRoundForecasts(null, pageRequest))) {
+        for (Page<Forecast> forecasts : List.of(forecastService.getTopForecasts("initial", pageRequest),
+                forecastService.getHighestForecastPerRound("initial", pageRequest),
+                forecastService.getNextRoundForecasts("initial", null, pageRequest))) {
             assertThat(forecasts.getTotalElements()).isEqualTo(3);
             assertThat(forecasts.getContent()).containsExactly(
                     new Forecast("Allsvenskan", "SE", 7, List.of(forecastDetail("A", "B", 1, 2))),
@@ -123,13 +123,13 @@ class ForecastServiceTest {
 
     @Test
     void getForecasts_shouldLookUpOnlyMissingRanks() {
-        ForecastRound round = new ForecastRound(7, 1, 2026);
+        ForecastRound round = new ForecastRound("initial", 7, 1, 2026);
         when(forecastRepository.findById(round)).thenReturn(Optional.of(new ForecastEntity(round, List.of(
                 new Forecast("Allsvenskan", "SE", 7, List.of(
                         forecastDetail("A", "B", null, null), forecastDetail("B", "A", 9, null)))))));
         when(resultForecastApi.findStoredStandingsPerRound(1, 2026)).thenReturn(List.of(standings(7, "A", "B")));
 
-        assertThat(forecastService.getForecasts(1, 7, 2026)).containsExactly(new Forecast("Allsvenskan", "SE", 7,
+        assertThat(forecastService.getForecasts("initial", 1, 7, 2026)).containsExactly(new Forecast("Allsvenskan", "SE", 7,
                 List.of(forecastDetail("A", "B", 1, 2), forecastDetail("B", "A", 9, 1))));
         // looking up does not change what is stored
         verify(forecastRepository, never()).save(any());
@@ -170,7 +170,7 @@ class ForecastServiceTest {
     void isForecastAlreadyCalculated_shouldLookUpTheForecastOfTheCurrentRound() {
         ForecastLeague league = new ForecastLeague(1, "Allsvenskan", 2026, "SE");
         ForecastRawData rawData = new ForecastRawData(league, Collections.emptyList(), Collections.emptyList(), 7);
-        when(forecastRepository.existsById(new ForecastRound(7, 1, 2026))).thenReturn(true);
+        when(forecastRepository.existsById(new ForecastRound("initial", 7, 1, 2026))).thenReturn(true);
 
         assertThat(forecastService.isForecastAlreadyCalculated(rawData)).isTrue();
         verify(forecastRepository, never()).findAll();
@@ -180,7 +180,7 @@ class ForecastServiceTest {
     void isForecastAlreadyCalculated_shouldReturnFalseWhenNoForecastIsStoredForTheCurrentRound() {
         ForecastLeague league = new ForecastLeague(1, "Allsvenskan", 2026, "SE");
         ForecastRawData rawData = new ForecastRawData(league, Collections.emptyList(), Collections.emptyList(), 8);
-        when(forecastRepository.existsById(new ForecastRound(8, 1, 2026))).thenReturn(false);
+        when(forecastRepository.existsById(new ForecastRound("initial", 8, 1, 2026))).thenReturn(false);
 
         assertThat(forecastService.isForecastAlreadyCalculated(rawData)).isFalse();
     }
@@ -257,19 +257,19 @@ class ForecastServiceTest {
     void forecastRound_shouldCalculateAndStoreTheForecastOfTheCurrentRound() {
         ForecastRawData rawData = leagueInRoundSeven("NS");
         Forecast forecast = new Forecast("Allsvenskan", "SE", 7, List.of());
-        when(forecastRepository.existsById(new ForecastRound(7, 1, 2026))).thenReturn(false);
+        when(forecastRepository.existsById(new ForecastRound("initial", 7, 1, 2026))).thenReturn(false);
         when(forecastAlgorithmService.getAlgorithm("initial")).thenReturn(ForecastAlgorithm.initial());
         when(forecastCalculator.calculate(eq(rawData.league()), anyList(), eq(ForecastAlgorithm.initial()))).thenReturn(forecast);
 
         forecastService.forecastRound(rawData);
 
-        verify(forecastRepository).save(new ForecastEntity(new ForecastRound(7, 1, 2026), List.of(forecast)));
+        verify(forecastRepository).save(new ForecastEntity(new ForecastRound("initial", 7, 1, 2026), List.of(forecast)));
     }
 
     @Test
     void forecastRound_shouldSkipARoundThatIsAlreadyForecasted() {
         ForecastRawData rawData = leagueInRoundSeven("NS");
-        when(forecastRepository.existsById(new ForecastRound(7, 1, 2026))).thenReturn(true);
+        when(forecastRepository.existsById(new ForecastRound("initial", 7, 1, 2026))).thenReturn(true);
 
         forecastService.forecastRound(rawData);
 
@@ -310,12 +310,12 @@ class ForecastServiceTest {
     @Test
     void getForecasts_shouldReturnTheStoredForecastsOrNothing() {
         Forecast forecast = new Forecast("Allsvenskan", "SE", 7, List.of());
-        when(forecastRepository.findById(new ForecastRound(7, 1, 2026)))
-                .thenReturn(Optional.of(new ForecastEntity(new ForecastRound(7, 1, 2026), List.of(forecast))));
-        when(forecastRepository.findById(new ForecastRound(8, 1, 2026))).thenReturn(Optional.empty());
+        when(forecastRepository.findById(new ForecastRound("initial", 7, 1, 2026)))
+                .thenReturn(Optional.of(new ForecastEntity(new ForecastRound("initial", 7, 1, 2026), List.of(forecast))));
+        when(forecastRepository.findById(new ForecastRound("initial", 8, 1, 2026))).thenReturn(Optional.empty());
 
-        assertThat(forecastService.getForecasts(1, 7, 2026)).containsExactly(forecast);
-        assertThat(forecastService.getForecasts(1, 8, 2026)).isEmpty();
+        assertThat(forecastService.getForecasts("initial", 1, 7, 2026)).containsExactly(forecast);
+        assertThat(forecastService.getForecasts("initial", 1, 8, 2026)).isEmpty();
     }
 
     private static final int NEXT_MATCH_ID = 100;

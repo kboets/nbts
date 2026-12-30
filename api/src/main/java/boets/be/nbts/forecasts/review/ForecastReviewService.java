@@ -229,7 +229,8 @@ public class ForecastReviewService {
 
     private static ForecastReviewId reviewId(RoundForecastDetail detail) {
         ForecastRound round = detail.forecastRound();
-        return new ForecastReviewId(round.leagueId(), round.season(), round.round(), detail.forecastDetail().team());
+        return new ForecastReviewId(round.algorithm(), round.leagueId(), round.season(), round.round(),
+                detail.forecastDetail().team());
     }
 
     private record LeagueSeason(int leagueId, int season) {

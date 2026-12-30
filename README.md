@@ -16,6 +16,12 @@ algorithm as key. The API stores the algorithm `initial` at startup when it is
 missing, never overwrites it, and uses it for all new forecasts. A change to the
 stored points applies from the next calculated forecast on.
 
+The name of the algorithm is part of the key of every forecast and review. The
+endpoints that read them take an optional `algorithm` parameter, `initial` by
+default. Forecasts and reviews stored by version 1.4.0 or older get the key with
+`initial` when the API starts. Those older versions cannot find the new keys: to
+go back to one, restore the backup made before the update.
+
 ### Missing forecasts of past rounds
 
 A round is only forecasted automatically before it starts. To calculate the

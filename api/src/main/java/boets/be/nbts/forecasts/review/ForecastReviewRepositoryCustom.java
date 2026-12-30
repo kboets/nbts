@@ -14,12 +14,12 @@ public interface ForecastReviewRepositoryCustom {
     Page<ForecastReview> findReviews(ReviewFilter filter, Pageable pageable);
 
     /**
-     * Every round (of every league and season) that has at least one review, in no particular order.
+     * Every round (of every league and season) that has at least one review of the algorithm, in no particular order.
      */
-    List<ReviewedRound> findReviewedRounds();
+    List<ReviewedRound> findReviewedRounds(String algorithm);
 
     /**
-     * All reviews of the given rounds, in no particular order.
+     * All reviews of the algorithm of the given rounds, in no particular order.
      */
-    List<ForecastReview> findByRounds(Collection<ReviewedRound> rounds);
+    List<ForecastReview> findByRounds(String algorithm, Collection<ReviewedRound> rounds);
 }

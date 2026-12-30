@@ -72,9 +72,9 @@ class ForecastEventHandlerIT {
     public void testForecastEventHandler_givenJupilerLeague() {
         // @ApplicationModuleListener runs asynchronously (even when invoked on the Spring bean)
         await().atMost(Duration.ofSeconds(15))
-                .until(() -> forecastRepository.existsById(new ForecastRound(11, 144, 2026)));
+                .until(() -> forecastRepository.existsById(new ForecastRound("initial", 11, 144, 2026)));
 
-        List<Forecast> forecasts = forecastService.getForecasts(144, 11, 2026);
+        List<Forecast> forecasts = forecastService.getForecasts("initial", 144, 11, 2026);
         assertThat(forecasts).isNotEmpty();
         Forecast belgianJupilerForecast = forecasts.getFirst();
         //check AA Gent

@@ -1,6 +1,7 @@
 package boets.be.nbts.forecasts.web;
 
 import boets.be.nbts.forecasts.domain.ForecastService;
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.ingestion.MissingForecastService;
 import boets.be.nbts.forecasts.ingestion.MissingForecasts;
@@ -18,6 +19,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * The stored forecasts. The optional {@code algorithm} selects the algorithm they are calculated with.
+ */
 @RestController
 @RequestMapping("/api")
 @AllArgsConstructor
@@ -28,9 +32,10 @@ public class ForecastController {
     private final MissingForecastService missingForecastService;
 
     @GetMapping("/forecasts/{leagueId}/{round}/{season}")
-    public ResponseEntity<List<Forecast>> getForecasts(@PathVariable int leagueId, @PathVariable int round, @PathVariable int season) {
+    public ResponseEntity<List<Forecast>> getForecasts(@PathVariable int leagueId, @PathVariable int round, @PathVariable int season,
+                                                       @RequestParam(defaultValue = ForecastAlgorithm.INITIAL) String algorithm) {
         log.debug("Getting forecasts for leagueId: {}, round: {}, season: {}", leagueId, round, season);
-        List<Forecast> forecasts = forecastService.getForecasts(leagueId, round, season);
+        List<Forecast> forecasts = forecastService.getForecasts(algorithm, leagueId, round, season);
         return ResponseEntity.ok(forecasts);
     }
 
@@ -40,9 +45,10 @@ public class ForecastController {
      */
     @GetMapping("/forecasts/top")
     public ResponseEntity<PagedModel<Forecast>> getTopForecasts(@RequestParam(defaultValue = "0") int page,
-                                                                @RequestParam(defaultValue = "20") int size) {
+                                                                @RequestParam(defaultValue = "20") int size,
+                                                                @RequestParam(defaultValue = ForecastAlgorithm.INITIAL) String algorithm) {
         log.debug("Getting top forecasts, page: {}, size: {}", page, size);
-        return ResponseEntity.ok(new PagedModel<>(forecastService.getTopForecasts(pageRequest(page, size))));
+        return ResponseEntity.ok(new PagedModel<>(forecastService.getTopForecasts(algorithm, pageRequest(page, size))));
     }
 
     /**
@@ -51,9 +57,10 @@ public class ForecastController {
      */
     @GetMapping("/forecasts/top-per-round")
     public ResponseEntity<PagedModel<Forecast>> getHighestForecastPerRound(@RequestParam(defaultValue = "0") int page,
-                                                                           @RequestParam(defaultValue = "20") int size) {
+                                                                           @RequestParam(defaultValue = "20") int size,
+                                                                           @RequestParam(defaultValue = ForecastAlgorithm.INITIAL) String algorithm) {
         log.debug("Getting highest forecast per round, page: {}, size: {}", page, size);
-        return ResponseEntity.ok(new PagedModel<>(forecastService.getHighestForecastPerRound(pageRequest(page, size))));
+        return ResponseEntity.ok(new PagedModel<>(forecastService.getHighestForecastPerRound(algorithm, pageRequest(page, size))));
     }
 
     /**
@@ -64,10 +71,11 @@ public class ForecastController {
     @GetMapping("/forecasts/next")
     public ResponseEntity<PagedModel<Forecast>> getNextRoundForecasts(@RequestParam(defaultValue = "0") int page,
                                                                       @RequestParam(defaultValue = "20") int size,
-                                                                      @RequestParam(required = false) Integer minPoints) {
+                                                                      @RequestParam(required = false) Integer minPoints,
+                                                                      @RequestParam(defaultValue = ForecastAlgorithm.INITIAL) String algorithm) {
         log.debug("Getting next round forecasts, page: {}, size: {}, minPoints: {}", page, size, minPoints);
         return ResponseEntity.ok(new PagedModel<>(
-                forecastService.getNextRoundForecasts(minPoints, pageRequest(page, size))));
+                forecastService.getNextRoundForecasts(algorithm, minPoints, pageRequest(page, size))));
     }
 
     /**

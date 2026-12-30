@@ -147,7 +147,7 @@ class HomeMatchFixtureTest {
 
         Forecast forecast = service.createForecast(raw).orElseThrow();
 
-        verify(repository).save(new ForecastEntity(new ForecastRound(17, 113, 2026), List.of(forecast)));
+        verify(repository).save(new ForecastEntity(new ForecastRound("initial", 17, 113, 2026), List.of(forecast)));
         ForecastDetail detail = forecast.forecastDetails().stream()
                 .filter(item -> item.team().equals("Kalmar FF"))
                 .findFirst().orElseThrow();

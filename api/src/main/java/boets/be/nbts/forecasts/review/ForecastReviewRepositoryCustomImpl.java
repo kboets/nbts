@@ -13,11 +13,13 @@ import java.util.Collection;
 import java.util.List;
 
 import static org.springframework.data.mongodb.core.aggregation.Aggregation.group;
+import static org.springframework.data.mongodb.core.aggregation.Aggregation.match;
 import static org.springframework.data.mongodb.core.aggregation.Aggregation.project;
 
 @RequiredArgsConstructor
 class ForecastReviewRepositoryCustomImpl implements ForecastReviewRepositoryCustom {
 
+    private static final String ALGORITHM = "_id.algorithm";
     private static final String LEAGUE_ID = "_id.leagueId";
     private static final String SEASON = "_id.season";
     private static final String ROUND = "_id.round";
@@ -26,7 +28,7 @@ class ForecastReviewRepositoryCustomImpl implements ForecastReviewRepositoryCust
 
     @Override
     public Page<ForecastReview> findReviews(ReviewFilter filter, Pageable pageable) {
-        Criteria criteria = new Criteria();
+        Criteria criteria = Criteria.where(ALGORITHM).is(filter.algorithm());
         if (filter.leagueId() != null) {
             criteria = criteria.and(LEAGUE_ID).is(filter.leagueId());
         }
@@ -43,8 +45,9 @@ class ForecastReviewRepositoryCustomImpl implements ForecastReviewRepositoryCust
     }
 
     @Override
-    public List<ReviewedRound> findReviewedRounds() {
+    public List<ReviewedRound> findReviewedRounds(String algorithm) {
         Aggregation aggregation = Aggregation.newAggregation(
+                match(Criteria.where(ALGORITHM).is(algorithm)),
                 project().and(LEAGUE_ID).as("leagueId").and(SEASON).as("season").and(ROUND).as("round"),
                 group("leagueId", "season", "round"),
                 project("leagueId", "season", "round").andExclude("_id"));
@@ -52,7 +55,7 @@ class ForecastReviewRepositoryCustomImpl implements ForecastReviewRepositoryCust
     }
 
     @Override
-    public List<ForecastReview> findByRounds(Collection<ReviewedRound> rounds) {
+    public List<ForecastReview> findByRounds(String algorithm, Collection<ReviewedRound> rounds) {
         if (rounds.isEmpty()) {
             return List.of();
         }
@@ -61,6 +64,6 @@ class ForecastReviewRepositoryCustomImpl implements ForecastReviewRepositoryCust
                         .and(SEASON).is(round.season())
                         .and(ROUND).is(round.round()))
                 .toArray(Criteria[]::new);
-        return mongoTemplate.find(new Query(new Criteria().orOperator(perRound)), ForecastReview.class);
+        return mongoTemplate.find(new Query(Criteria.where(ALGORITHM).is(algorithm).orOperator(perRound)), ForecastReview.class);
     }
 }

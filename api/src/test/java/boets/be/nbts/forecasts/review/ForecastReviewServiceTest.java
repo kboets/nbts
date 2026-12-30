@@ -50,7 +50,7 @@ class ForecastReviewServiceTest {
 
         List<ForecastReview> reviews = service.reviewForecasts();
 
-        ForecastReview expected = new ForecastReview(new ForecastReviewId(144, 2026, 11, "Gent"), "Jupiler Pro League",
+        ForecastReview expected = new ForecastReview(new ForecastReviewId("initial", 144, 2026, 11, "Gent"), "Jupiler Pro League",
                 "BE", 501, MATCH_DATE, "Gent", "Kortrijk", true, 2, 15, 180, 3, 1, MatchOutcome.WIN, true, NOW);
         assertThat(reviews).containsExactly(expected);
         verify(reviewRepository).save(expected);
@@ -130,11 +130,23 @@ class ForecastReviewServiceTest {
     void reviewsAForecastOnlyOnce() {
         RoundForecastDetail detail = detail(144, 11, "Gent", "Kortrijk", "Gent", 180, 508);
         forecasts(detail);
-        when(reviewRepository.existsById(new ForecastReviewId(144, 2026, 11, "Gent"))).thenReturn(true);
+        when(reviewRepository.existsById(new ForecastReviewId("initial", 144, 2026, 11, "Gent"))).thenReturn(true);
 
         assertThat(service.reviewForecasts()).isEmpty();
         verifyNoInteractions(resultForecastApi);
         verify(reviewRepository, never()).save(any());
+    }
+
+    @Test
+    void reviewsTheForecastsOfEveryAlgorithm() {
+        RoundForecastDetail initial = detail(144, 11, "Gent", "Kortrijk", "Gent", 180, 508);
+        forecasts(initial, new RoundForecastDetail(new ForecastRound("other", 11, 144, 2026), initial.leagueName(),
+                initial.countryCode(), initial.forecastDetail()));
+        when(reviewRepository.existsById(new ForecastReviewId("initial", 144, 2026, 11, "Gent"))).thenReturn(true);
+        results(144, match(508, 11, "Gent", "Kortrijk", 2, 0, "FT"));
+
+        assertThat(service.reviewForecasts()).extracting(ForecastReview::id)
+                .containsExactly(new ForecastReviewId("other", 144, 2026, 11, "Gent"));
     }
 
     @Test
@@ -328,7 +340,7 @@ class ForecastReviewServiceTest {
                 totalPoints, "<p></p>", matchId, null, null);
         String leagueName = leagueId == 144 ? "Jupiler Pro League" : "Allsvenskan";
         String countryCode = leagueId == 144 ? "BE" : "SE";
-        return new RoundForecastDetail(new ForecastRound(round, leagueId, 2026), leagueName, countryCode, detail);
+        return new RoundForecastDetail(new ForecastRound("initial", round, leagueId, 2026), leagueName, countryCode, detail);
     }
 
     private static Result match(int id, int round, String homeTeam, String awayTeam, Integer homeGoals,

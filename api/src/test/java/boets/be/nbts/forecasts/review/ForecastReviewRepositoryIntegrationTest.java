@@ -32,11 +32,11 @@ class ForecastReviewRepositoryIntegrationTest {
                 .run(context -> {
                     ForecastReviewRepository repository = context.getBean(ForecastReviewRepository.class);
                     repository.deleteAll();
-                    ForecastReviewId id = new ForecastReviewId(144, 2026, 11, "Gent");
+                    ForecastReviewId id = new ForecastReviewId("initial", 144, 2026, 11, "Gent");
                     ForecastReview win = new ForecastReview(id, "Jupiler Pro League", "BE", 501,
                             LocalDate.of(2026, 12, 13), "Gent", "Kortrijk", true, 2, 15, 180, 3, 1,
                             MatchOutcome.WIN, true, Instant.parse("2026-12-19T06:00:00Z"));
-                    ForecastReview notPlayed = new ForecastReview(new ForecastReviewId(144, 2026, 11, "Brugge"),
+                    ForecastReview notPlayed = new ForecastReview(new ForecastReviewId("initial", 144, 2026, 11, "Brugge"),
                             "Jupiler Pro League", "BE", 502, LocalDate.of(2026, 12, 14), "Brugge", "Antwerp", false,
                             null, null, 170, null, null, MatchOutcome.NOT_PLAYED, null,
                             Instant.parse("2026-12-19T06:00:00Z"));
@@ -45,7 +45,7 @@ class ForecastReviewRepositoryIntegrationTest {
                     repository.save(notPlayed);
 
                     assertThat(repository.existsById(id)).isTrue();
-                    assertThat(repository.existsById(new ForecastReviewId(144, 2026, 12, "Gent"))).isFalse();
+                    assertThat(repository.existsById(new ForecastReviewId("initial", 144, 2026, 12, "Gent"))).isFalse();
                     assertThat(repository.findById(id)).contains(win);
                     assertThat(repository.findAll()).containsExactlyInAnyOrder(win, notPlayed);
                 });
@@ -69,25 +69,25 @@ class ForecastReviewRepositoryIntegrationTest {
                     repository.saveAll(List.of(gentWin, brugeLoss, antwerpWin, malmoWin));
                     PageRequest firstPage = PageRequest.of(0, 2, ForecastReviewQueryService.REVIEW_ORDER);
 
-                    Page<ForecastReview> all = repository.findReviews(ReviewFilter.ALL, firstPage);
+                    Page<ForecastReview> all = repository.findReviews(new ReviewFilter("initial", null, null, null), firstPage);
                     assertThat(all.getContent()).containsExactly(antwerpWin, brugeLoss);
                     assertThat(all.getTotalElements()).isEqualTo(4);
 
-                    Page<ForecastReview> league = repository.findReviews(new ReviewFilter(144, null, null), firstPage);
+                    Page<ForecastReview> league = repository.findReviews(new ReviewFilter("initial", 144, null, null), firstPage);
                     assertThat(league.getContent()).containsExactly(antwerpWin, brugeLoss);
                     assertThat(league.getTotalElements()).isEqualTo(3);
-                    assertThat(repository.findReviews(new ReviewFilter(null, MatchOutcome.WIN, null), firstPage)
+                    assertThat(repository.findReviews(new ReviewFilter("initial", null, MatchOutcome.WIN, null), firstPage)
                             .getContent()).containsExactly(antwerpWin, gentWin);
-                    assertThat(repository.findReviews(new ReviewFilter(113, MatchOutcome.WIN, null), firstPage)
+                    assertThat(repository.findReviews(new ReviewFilter("initial", 113, MatchOutcome.WIN, null), firstPage)
                             .getContent()).containsExactly(malmoWin);
-                    assertThat(repository.findReviews(new ReviewFilter(113, MatchOutcome.LOSS, null), firstPage))
+                    assertThat(repository.findReviews(new ReviewFilter("initial", 113, MatchOutcome.LOSS, null), firstPage))
                             .isEmpty();
 
                     // the minimum points are inclusive
-                    Page<ForecastReview> atLeast200 = repository.findReviews(new ReviewFilter(null, null, 200), firstPage);
+                    Page<ForecastReview> atLeast200 = repository.findReviews(new ReviewFilter("initial", null, null, 200), firstPage);
                     assertThat(atLeast200.getContent()).containsExactly(brugeLoss, malmoWin);
                     assertThat(atLeast200.getTotalElements()).isEqualTo(2);
-                    assertThat(repository.findReviews(new ReviewFilter(144, MatchOutcome.WIN, 180), firstPage)
+                    assertThat(repository.findReviews(new ReviewFilter("initial", 144, MatchOutcome.WIN, 180), firstPage)
                             .getContent()).containsExactly(gentWin);
                 });
     }
@@ -109,13 +109,40 @@ class ForecastReviewRepositoryIntegrationTest {
                     ForecastReview bayern = review(78, 13, "Bayern", LocalDate.of(2026, 12, 13), MatchOutcome.DRAW);
                     repository.saveAll(List.of(gent, brugge, genk, bayern));
 
-                    assertThat(repository.findReviewedRounds()).containsExactlyInAnyOrder(
+                    assertThat(repository.findReviewedRounds("initial")).containsExactlyInAnyOrder(
                             new ReviewedRound(144, 2026, 14), new ReviewedRound(144, 2026, 13),
                             new ReviewedRound(78, 2026, 13));
-                    assertThat(repository.findByRounds(List.of(new ReviewedRound(144, 2026, 14),
+                    assertThat(repository.findByRounds("initial", List.of(new ReviewedRound(144, 2026, 14),
                             new ReviewedRound(78, 2026, 13)))).containsExactlyInAnyOrder(gent, brugge, bayern);
-                    assertThat(repository.findByRounds(List.of(new ReviewedRound(144, 2025, 14)))).isEmpty();
-                    assertThat(repository.findByRounds(List.of())).isEmpty();
+                    assertThat(repository.findByRounds("initial", List.of(new ReviewedRound(144, 2025, 14)))).isEmpty();
+                    assertThat(repository.findByRounds("initial", List.of())).isEmpty();
+                });
+    }
+
+    @Test
+    void keepsTheReviewsOfAlgorithmsApart() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(MongoAutoConfiguration.class, DataMongoAutoConfiguration.class,
+                        DataMongoRepositoriesAutoConfiguration.class))
+                .withUserConfiguration(RepositoryConfiguration.class)
+                .withPropertyValues(
+                        "spring.mongodb.uri=" + SharedMongoContainer.uriForDatabase("nbts_forecast_reviews_algorithms"))
+                .run(context -> {
+                    ForecastReviewRepository repository = context.getBean(ForecastReviewRepository.class);
+                    repository.deleteAll();
+                    ForecastReview initial = review(144, 14, "Gent", LocalDate.of(2026, 12, 13), MatchOutcome.WIN);
+                    ForecastReview other = new ForecastReview(new ForecastReviewId("other", 144, 2026, 15, "Gent"), "League 144",
+                            "BE", 1500, LocalDate.of(2026, 12, 20), "Gent", "Opponent", true, 1, 10, 170, 1, 0,
+                            MatchOutcome.WIN, true, Instant.parse("2026-12-21T06:00:00Z"));
+                    repository.saveAll(List.of(initial, other));
+                    ReviewedRound round14 = new ReviewedRound(144, 2026, 14);
+                    ReviewedRound round15 = new ReviewedRound(144, 2026, 15);
+
+                    assertThat(repository.findReviews(new ReviewFilter("other", null, null, null), PageRequest.of(0, 10)))
+                            .containsExactly(other);
+                    assertThat(repository.findReviewedRounds("initial")).containsExactly(round14);
+                    assertThat(repository.findReviewedRounds("other")).containsExactly(round15);
+                    assertThat(repository.findByRounds("other", List.of(round14, round15))).containsExactly(other);
                 });
     }
 
@@ -126,7 +153,7 @@ class ForecastReviewRepositoryIntegrationTest {
 
     private static ForecastReview review(int leagueId, int round, String team, LocalDate matchDate,
                                          MatchOutcome outcome, int points) {
-        return new ForecastReview(new ForecastReviewId(leagueId, 2026, round, team), "League " + leagueId, "BE",
+        return new ForecastReview(new ForecastReviewId("initial", leagueId, 2026, round, team), "League " + leagueId, "BE",
                 round * 100, matchDate, team, "Opponent", true, 1, 10, points, 1, 0, outcome,
                 outcome == MatchOutcome.WIN, Instant.parse("2026-12-21T06:00:00Z"));
     }
