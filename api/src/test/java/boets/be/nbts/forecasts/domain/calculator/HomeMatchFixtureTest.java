@@ -135,7 +135,7 @@ class HomeMatchFixtureTest {
                 new NextMatchRule(), new HtmlDefinerRule()));
         ForecastRepository repository = mock(ForecastRepository.class);
         ForecastAlgorithmService algorithmService = mock(ForecastAlgorithmService.class);
-        when(algorithmService.getAlgorithm("initial")).thenReturn(ForecastAlgorithm.initial());
+        when(algorithmService.getAlgorithms()).thenReturn(List.of(ForecastAlgorithm.initial()));
         ForecastService service = new ForecastService(repository, new ForecastCalculator(engine),
                 mock(ResultForecastApi.class), algorithmService);
         CalculationContext context = service.prepareDataForForecasting(raw).stream()
@@ -145,7 +145,7 @@ class HomeMatchFixtureTest {
         assertThat(context.previousResults()).extracting(Result::resultId)
                 .containsExactly(1494221, 1494214, 1494199, 1494233, 1494231, 1494204);
 
-        Forecast forecast = service.createForecast(raw).orElseThrow();
+        Forecast forecast = service.createForecasts(raw).getFirst();
 
         verify(repository).save(new ForecastEntity(new ForecastRound("initial", 17, 113, 2026), List.of(forecast)));
         ForecastDetail detail = forecast.forecastDetails().stream()

@@ -30,17 +30,22 @@ class ForecastAlgorithmRepositoryIntegrationTest {
                 new ForecastAlgorithm.MatchPoints(21, 6, -11), new ForecastAlgorithm.MatchPoints(31, 11, -6),
                 new ForecastAlgorithm.NextMatchPoints(12, -13), new ForecastAlgorithm.BoosterPoints(22, 14));
 
+        // sorted before "initial"
+        ForecastAlgorithm another = new ForecastAlgorithm("another", changed.homeMatch(), changed.awayMatch(),
+                changed.nextMatch(), changed.booster());
+
         contextRunner.run(context -> {
             ForecastAlgorithmRepository repository = context.getBean(ForecastAlgorithmRepository.class);
             repository.deleteAll();
             ForecastAlgorithmService service = new ForecastAlgorithmService(repository);
             service.storeInitialAlgorithm();
 
-            assertThat(service.getAlgorithm("initial")).isEqualTo(ForecastAlgorithm.initial());
+            assertThat(service.getAlgorithms()).containsExactly(ForecastAlgorithm.initial());
             assertThat(context.getBean(MongoTemplate.class).getCollection("forecast_algorithms")
                     .find(new Document("_id", "initial")).first()).isNotNull();
 
             repository.save(changed);
+            repository.save(another);
         });
 
         contextRunner.run(context -> {
@@ -48,7 +53,7 @@ class ForecastAlgorithmRepositoryIntegrationTest {
                     new ForecastAlgorithmService(context.getBean(ForecastAlgorithmRepository.class));
             service.storeInitialAlgorithm();
 
-            assertThat(service.getAlgorithm("initial")).isEqualTo(changed);
+            assertThat(service.getAlgorithms()).containsExactly(another, changed);
         });
     }
 

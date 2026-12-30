@@ -5,11 +5,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Sort;
 
-import java.util.Optional;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -43,18 +43,9 @@ class ForecastAlgorithmServiceTest {
     }
 
     @Test
-    void returnsTheAlgorithmStoredUnderTheName() {
-        when(repository.findById("initial")).thenReturn(Optional.of(ForecastAlgorithm.initial()));
+    void returnsAllStoredAlgorithms() {
+        when(repository.findAll(Sort.by("name"))).thenReturn(List.of(ForecastAlgorithm.initial()));
 
-        assertThat(service.getAlgorithm("initial")).isEqualTo(ForecastAlgorithm.initial());
-    }
-
-    @Test
-    void failsForAnUnknownAlgorithm() {
-        when(repository.findById("other")).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.getAlgorithm("other"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("other");
+        assertThat(service.getAlgorithms()).containsExactly(ForecastAlgorithm.initial());
     }
 }

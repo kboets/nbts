@@ -3,7 +3,10 @@ package boets.be.nbts.forecasts.domain.algorithm;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Slf4j
 @Service
@@ -25,11 +28,10 @@ public class ForecastAlgorithmService {
     }
 
     /**
-     * @param name - the name of a stored algorithm
-     * @throws IllegalArgumentException when no algorithm is stored under the name
+     * All stored algorithms, ordered by name. They are read again on every call, so a new or changed algorithm is used
+     * without a restart.
      */
-    public ForecastAlgorithm getAlgorithm(String name) {
-        return forecastAlgorithmRepository.findById(name)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown forecast algorithm: " + name));
+    public List<ForecastAlgorithm> getAlgorithms() {
+        return forecastAlgorithmRepository.findAll(Sort.by("name"));
     }
 }

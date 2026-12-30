@@ -14,8 +14,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Calculates the forecasts of past rounds that were never forecasted, e.g. because the application was not running
- * before the round started. Not scheduled: it only runs when it is triggered manually.
+ * Calculates the forecasts of past rounds that were never forecasted with one or more algorithms, e.g. because the
+ * application was not running before the round started, or because the algorithm was added later.
+ * Not scheduled: it only runs when it is triggered manually.
  */
 @Slf4j
 @Service
@@ -71,7 +72,7 @@ public class MissingForecastService {
         for (int round : missingRounds) {
             var rawData = new ForecastRawData(league, results, standingsPerRound, round);
             boolean created = forecastService.canForecastRound(rawData)
-                    && forecastService.createForecast(rawData).isPresent();
+                    && !forecastService.createForecasts(rawData).isEmpty();
             (created ? calculated : skipped).add(round);
         }
     }
