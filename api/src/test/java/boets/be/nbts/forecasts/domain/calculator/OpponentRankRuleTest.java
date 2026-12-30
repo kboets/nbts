@@ -1,5 +1,7 @@
 package boets.be.nbts.forecasts.domain.calculator;
 
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithmService;
 import boets.be.nbts.forecasts.domain.ForecastCalculator;
 import boets.be.nbts.forecasts.domain.ForecastRepository;
 import boets.be.nbts.forecasts.domain.ForecastService;
@@ -53,7 +55,7 @@ class OpponentRankRuleTest {
                 List.of(match("A", "B", 10, true, false), match("B", "A", 12, true, false)),
                 stored(10, "B", 7), stored(12, "B", 3));
 
-        CalculationContext scored = new HtmlDefinerRule().calculatePoints(new OpponentRankRule().calculatePoints(context));
+        CalculationContext scored = new HtmlDefinerRule().calculatePoints(new OpponentRankRule().calculatePoints(context, ForecastAlgorithm.initial()), ForecastAlgorithm.initial());
 
         // home win against the 7th: 18 - 7, away loss against the 3rd: -3
         assertThat(scored.opponentRankScore()).isEqualTo(8);
@@ -74,7 +76,7 @@ class OpponentRankRuleTest {
                 standingsPerRound, 7);
 
         assertThat(new ForecastService(mock(ForecastRepository.class), mock(ForecastCalculator.class),
-                mock(ResultForecastApi.class))
+                mock(ResultForecastApi.class), mock(ForecastAlgorithmService.class))
                 .prepareDataForForecasting(rawData))
                 .hasSize(2)
                 .allSatisfy(context -> assertThat(context.standingsPerRound()).isEqualTo(standingsPerRound));

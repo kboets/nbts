@@ -1,32 +1,28 @@
 package boets.be.nbts.forecasts.domain.calculator;
 
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
 import boets.be.nbts.results.domain.models.Result;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
  * This rule calculates points based on the next match of the team.
- * If the next match is a home match, it awards 10 points.
- * If the next match is an away match, it deducts 10 points.
+ * The algorithm determines the points for a home match and for an away match.
  */
 @Component
 @Order(4)
 public class NextMatchRule implements PointsCalculationRule {
 
-    private static final int HOME_MATCH_POINTS = 10;
-    private static final int AWAY_MATCH_POINTS = -10;
-
-
     @Override
-    public CalculationContext calculatePoints(CalculationContext context) {
-        return context.withTeamScore(calculateNextMatchPoints(context.nextMatch(), context.team()));
+    public CalculationContext calculatePoints(CalculationContext context, ForecastAlgorithm algorithm) {
+        return context.withTeamScore(calculateNextMatchPoints(context.nextMatch(), context.team(), algorithm));
     }
 
-    static int calculateNextMatchPoints(Result nextMatch, String team) {
+    static int calculateNextMatchPoints(Result nextMatch, String team, ForecastAlgorithm algorithm) {
         if (nextMatch.homeTeam().equals(team)) {
-            return HOME_MATCH_POINTS;
+            return algorithm.nextMatch().home();
         } else if (nextMatch.awayTeam().equals(team)) {
-            return AWAY_MATCH_POINTS;
+            return algorithm.nextMatch().away();
         }
         return 0;
     }

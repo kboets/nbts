@@ -24,6 +24,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,14 +44,14 @@ class ForecastReviewQueryServiceTest {
         ForecastReview stored = inRound(78, 2026, 7, "Mainz", 180, MatchOutcome.WIN);
         ForecastReview withoutRanks = stored.withRanks(null, null);
         roundsWithReviews(withoutRanks);
-        ReviewFilter filter = new ReviewFilter(null, null, null);
+        ReviewFilter filter = new ReviewFilter("initial", null, null, null);
         when(repository.findReviews(filter, ORDERED_PAGE)).thenReturn(new PageImpl<>(List.of(withoutRanks)));
         when(resultForecastApi.findStoredStandingsPerRound(78, 2026)).thenReturn(List.of(
                 new RoundStandings(12, List.of(standing("Mainz", 5), standing("Opponent", 14))),
                 new RoundStandings(13, List.of(standing("Mainz", 6), standing("Opponent", 13)))));
 
         assertThat(service.getReviews(filter, ORDERED_PAGE).getContent()).containsExactly(stored.withRanks(5, 14));
-        assertThat(service.getRoundReviews(0).leagues().getFirst().reviews()).containsExactly(stored.withRanks(5, 14));
+        assertThat(service.getRoundReviews("initial", 0).leagues().getFirst().reviews()).containsExactly(stored.withRanks(5, 14));
     }
 
     private static Standing standing(String team, int rank) {
@@ -66,7 +67,7 @@ class ForecastReviewQueryServiceTest {
                 review(113, "Allsvenskan", "SE", 200, MatchOutcome.LOSS),
                 review(113, "Allsvenskan", "SE", 260, MatchOutcome.NOT_PLAYED)));
 
-        ForecastReviewSummary summary = service.getSummary(null);
+        ForecastReviewSummary summary = service.getSummary("initial", null);
 
         assertThat(summary.total()).isEqualTo(new OutcomeCounts(5, 4, 2, 1, 1, 1, new BigDecimal("50.0")));
         assertThat(summary.perLeague()).containsExactly(
@@ -84,7 +85,7 @@ class ForecastReviewQueryServiceTest {
     void summaryOfNoReviewsHasNoSuccessRate() {
         when(repository.findAll()).thenReturn(List.of());
 
-        ForecastReviewSummary summary = service.getSummary(null);
+        ForecastReviewSummary summary = service.getSummary("initial", null);
 
         assertThat(summary.total()).isEqualTo(new OutcomeCounts(0, 0, 0, 0, 0, 0, null));
         assertThat(summary.perLeague()).isEmpty();
@@ -97,7 +98,7 @@ class ForecastReviewQueryServiceTest {
                 review(144, "Jupiler Pro League", "BE", 170, MatchOutcome.WIN, LocalDate.of(2026, 12, 13)),
                 review(144, "First Division A", "BE", 170, MatchOutcome.WIN, LocalDate.of(2025, 12, 13))));
 
-        assertThat(service.getSummary(null).perLeague()).extracting(LeagueSummary::leagueName)
+        assertThat(service.getSummary("initial", null).perLeague()).extracting(LeagueSummary::leagueName)
                 .containsExactly("Jupiler Pro League");
     }
 
@@ -110,7 +111,7 @@ class ForecastReviewQueryServiceTest {
     @Test
     void returnsTheFilteredReviewsMostRecentFirst() {
         Page<ForecastReview> page = new PageImpl<>(List.of());
-        ReviewFilter filter = new ReviewFilter(144, MatchOutcome.WIN, 180);
+        ReviewFilter filter = new ReviewFilter("initial", 144, MatchOutcome.WIN, 180);
         when(repository.findReviews(filter, ORDERED_PAGE)).thenReturn(page);
 
         assertThat(service.getReviews(filter, PageRequest.of(1, 10, Sort.by("team")))).isEqualTo(page);
@@ -124,7 +125,7 @@ class ForecastReviewQueryServiceTest {
                 review(144, "Jupiler Pro League", "BE", 180, MatchOutcome.WIN),
                 review(113, "Allsvenskan", "SE", 175, MatchOutcome.LOSS)));
 
-        ForecastReviewSummary summary = service.getSummary(180);
+        ForecastReviewSummary summary = service.getSummary("initial", 180);
 
         assertThat(summary.total()).isEqualTo(new OutcomeCounts(1, 1, 1, 0, 0, 0, new BigDecimal("100.0")));
         assertThat(summary.perLeague()).extracting(LeagueSummary::leagueId).containsExactly(144);
@@ -140,7 +141,7 @@ class ForecastReviewQueryServiceTest {
                 inRound(78, 2026, 13, "Bayern", 220, MatchOutcome.DRAW),
                 inRound(78, 2026, 11, "Dortmund", 190, MatchOutcome.WIN));
 
-        RoundReviews latest = service.getRoundReviews(0);
+        RoundReviews latest = service.getRoundReviews("initial", 0);
 
         assertThat(latest.back()).isZero();
         assertThat(latest.hasOlder()).isTrue();
@@ -162,13 +163,13 @@ class ForecastReviewQueryServiceTest {
                 inRound(78, 2026, 11, "Dortmund", 190, MatchOutcome.WIN),
                 inRound(78, 2026, 9, "Leipzig", 175, MatchOutcome.LOSS));
 
-        RoundReviews oneBack = service.getRoundReviews(1);
+        RoundReviews oneBack = service.getRoundReviews("initial", 1);
 
         assertThat(oneBack.leagues()).extracting(RoundReviews.LeagueRound::leagueId, RoundReviews.LeagueRound::round)
                 .containsExactly(tuple(78, 11), tuple(144, 13));
         assertThat(oneBack.hasOlder()).isTrue();
 
-        RoundReviews twoBack = service.getRoundReviews(2);
+        RoundReviews twoBack = service.getRoundReviews("initial", 2);
 
         assertThat(twoBack.leagues()).extracting(RoundReviews.LeagueRound::leagueId, RoundReviews.LeagueRound::round)
                 .containsExactly(tuple(78, 9));
@@ -183,17 +184,17 @@ class ForecastReviewQueryServiceTest {
                 inRound(78, 2026, 9, "Leipzig", 175, MatchOutcome.LOSS),
                 inRound(78, 2025, 32, "Leipzig", 175, MatchOutcome.LOSS));
         // asked for rounds of which the last match was before today
-        when(forecastRepository.findRoundsBelowPoints(160, LocalDate.now())).thenReturn(List.of(
-                new ForecastRound(14, 78, 2026), new ForecastRound(11, 78, 2026), new ForecastRound(10, 78, 2026),
-                new ForecastRound(8, 78, 2026), new ForecastRound(34, 78, 2025), new ForecastRound(12, 144, 2026)));
+        when(forecastRepository.findRoundsBelowPoints("initial", 160, LocalDate.now())).thenReturn(List.of(
+                new ForecastRound("initial", 14, 78, 2026), new ForecastRound("initial", 11, 78, 2026), new ForecastRound("initial", 10, 78, 2026),
+                new ForecastRound("initial", 8, 78, 2026), new ForecastRound("initial", 34, 78, 2025), new ForecastRound("initial", 12, 144, 2026)));
 
-        assertThat(service.getRoundReviews(0).leagues())
+        assertThat(service.getRoundReviews("initial", 0).leagues())
                 .extracting(RoundReviews.LeagueRound::round, RoundReviews.LeagueRound::skippedRounds)
                 .containsExactly(tuple(13, List.of(skipped(2026, 14))), tuple(15, List.of()));
-        assertThat(service.getRoundReviews(1).leagues())
+        assertThat(service.getRoundReviews("initial", 1).leagues())
                 .extracting(RoundReviews.LeagueRound::round, RoundReviews.LeagueRound::skippedRounds)
                 .containsExactly(tuple(9, List.of(skipped(2026, 10), skipped(2026, 11))));
-        assertThat(service.getRoundReviews(2).leagues())
+        assertThat(service.getRoundReviews("initial", 2).leagues())
                 .extracting(RoundReviews.LeagueRound::round, RoundReviews.LeagueRound::skippedRounds)
                 .containsExactly(tuple(32, List.of(skipped(2025, 34), skipped(2026, 8))));
     }
@@ -208,7 +209,7 @@ class ForecastReviewQueryServiceTest {
                 inRound(144, 2026, 2, "Gent", 170, MatchOutcome.WIN),
                 inRound(144, 2025, 30, "Genk", 180, MatchOutcome.LOSS));
 
-        assertThat(service.getRoundReviews(1).leagues())
+        assertThat(service.getRoundReviews("initial", 1).leagues())
                 .extracting(RoundReviews.LeagueRound::season, RoundReviews.LeagueRound::round)
                 .containsExactly(tuple(2025, 30));
     }
@@ -217,18 +218,26 @@ class ForecastReviewQueryServiceTest {
     void returnsNoLeaguesWhenSteppingBackPastAllReviewedRounds() {
         roundsWithReviews(inRound(144, 2026, 14, "Gent", 170, MatchOutcome.WIN));
 
-        RoundReviews tooFarBack = service.getRoundReviews(1);
+        RoundReviews tooFarBack = service.getRoundReviews("initial", 1);
 
         assertThat(tooFarBack.leagues()).isEmpty();
         assertThat(tooFarBack.hasOlder()).isFalse();
-        verify(repository).findByRounds(List.of());
+        verify(repository).findByRounds("initial", List.of());
+    }
+
+    @Test
+    void summarizesOnlyTheReviewsOfTheAlgorithm() {
+        when(repository.findAll()).thenReturn(List.of(review(144, "Jupiler Pro League", "BE", 170, MatchOutcome.WIN)));
+
+        assertThat(service.getSummary("initial", null).perLeague()).hasSize(1);
+        assertThat(service.getSummary("other", null).perLeague()).isEmpty();
     }
 
     private void roundsWithReviews(ForecastReview... reviews) {
         List<ForecastReview> all = List.of(reviews);
-        when(repository.findReviewedRounds()).thenReturn(all.stream().map(ReviewedRound::of).distinct().toList());
-        when(repository.findByRounds(anyCollection())).thenAnswer(invocation -> {
-            Collection<ReviewedRound> rounds = invocation.getArgument(0);
+        when(repository.findReviewedRounds("initial")).thenReturn(all.stream().map(ReviewedRound::of).distinct().toList());
+        when(repository.findByRounds(eq("initial"), anyCollection())).thenAnswer(invocation -> {
+            Collection<ReviewedRound> rounds = invocation.getArgument(1);
             return all.stream().filter(review -> rounds.contains(ReviewedRound.of(review))).toList();
         });
     }
@@ -240,7 +249,7 @@ class ForecastReviewQueryServiceTest {
     private static ForecastReview inRound(int leagueId, int season, int round, String team, int points,
                                           MatchOutcome outcome) {
         boolean played = outcome != MatchOutcome.NOT_PLAYED;
-        return new ForecastReview(new ForecastReviewId(leagueId, season, round, team), leagueName(leagueId), "BE",
+        return new ForecastReview(new ForecastReviewId("initial", leagueId, season, round, team), leagueName(leagueId), "BE",
                 round, LocalDate.of(season, 12, 13), team, "Opponent", true, 1, 10, points,
                 played ? 1 : null, played ? 0 : null, outcome, played ? outcome == MatchOutcome.WIN : null,
                 Instant.parse("2026-12-19T06:00:00Z"));
@@ -254,7 +263,7 @@ class ForecastReviewQueryServiceTest {
     private static ForecastReview review(int leagueId, String leagueName, String countryCode, int points,
                                          MatchOutcome outcome, LocalDate matchDate) {
         boolean played = outcome != MatchOutcome.NOT_PLAYED;
-        return new ForecastReview(new ForecastReviewId(leagueId, 2026, 11, "Team " + points), leagueName, countryCode,
+        return new ForecastReview(new ForecastReviewId("initial", leagueId, 2026, 11, "Team " + points), leagueName, countryCode,
                 1000 + points, matchDate, "Team " + points, "Opponent", true, 1, 10, points,
                 played ? 1 : null, played ? 0 : null, outcome, played ? outcome == MatchOutcome.WIN : null,
                 Instant.parse("2026-12-19T06:00:00Z"));

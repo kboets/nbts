@@ -1,26 +1,21 @@
 package boets.be.nbts.forecasts.domain.calculator;
 
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
 import boets.be.nbts.results.domain.models.Result;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * This rule calculates points based on the first two matches of the team.
- * If the team wins the first match, it awards 20 points.
- * If the team wins the second match, it awards 10 points.
- * If the team loses the first match, it deducts 20 points.
- * If the team loses the second match, it deducts 10 points.
+ * This rule calculates points based on the first two home matches and the first two away matches of the team.
+ * If the team wins such a match, it awards the booster points of the algorithm.
+ * If the team loses such a match, it deducts them.
  */
 @Component
 @Order(3)
 public class BoosterRule implements PointsCalculationRule {
 
-    private static final int FIRST_BOOSTER_POINTS = 20;
-    private static final int SECOND_BOOSTER_POINTS = 10;
-
-
     @Override
-    public CalculationContext calculatePoints(CalculationContext context) {
+    public CalculationContext calculatePoints(CalculationContext context, ForecastAlgorithm algorithm) {
         int points = 0;
         int homeMatches = 0;
         int awayMatches = 0;
@@ -28,45 +23,31 @@ public class BoosterRule implements PointsCalculationRule {
         for (var match: context.previousResults()) {
             if(isHomeMatch(match, team)) {
                 homeMatches++;
-                points += calculateHomeBoosterPoints(match, homeMatches);
+                points += calculateHomeBoosterPoints(match, homeMatches, algorithm);
             } else {
                 awayMatches++;
-                points += calculateAwayBoosterPoints(match, awayMatches);
+                points += calculateAwayBoosterPoints(match, awayMatches, algorithm);
             }
         }
         return context.withTeamScore(points);
     }
 
-    static int calculateHomeBoosterPoints(Result result, int index) {
+    static int calculateHomeBoosterPoints(Result result, int index, ForecastAlgorithm algorithm) {
+        int points = algorithm.booster().forMatch(index);
         if (result.homeTeamHasWon()) {
-            if (index == 1) {
-                return FIRST_BOOSTER_POINTS;
-            } else if (index == 2) {
-                return SECOND_BOOSTER_POINTS;
-            }
+            return points;
         } else if (result.homeTeamHasLost()) {
-            if (index == 1) {
-                return -FIRST_BOOSTER_POINTS;
-            } else if (index == 2) {
-                return -SECOND_BOOSTER_POINTS;
-            }
+            return -points;
         }
         return 0;
     }
 
-    static int calculateAwayBoosterPoints(Result result, int index) {
+    static int calculateAwayBoosterPoints(Result result, int index, ForecastAlgorithm algorithm) {
+        int points = algorithm.booster().forMatch(index);
         if (result.homeTeamHasLost()) {
-            if (index == 1) {
-                return FIRST_BOOSTER_POINTS;
-            } else if (index == 2) {
-                return SECOND_BOOSTER_POINTS;
-            }
+            return points;
         } else if (result.homeTeamHasWon()) {
-            if (index == 1) {
-                return -FIRST_BOOSTER_POINTS;
-            } else if (index == 2) {
-                return -SECOND_BOOSTER_POINTS;
-            }
+            return -points;
         }
         return 0;
     }

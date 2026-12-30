@@ -1,5 +1,6 @@
 package boets.be.nbts.forecasts.domain.calculator;
 
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
 import boets.be.nbts.results.domain.models.Result;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +25,7 @@ class BaseMatchResultRuleTest {
         CalculationContext context = new CalculationContext(
                 18, "TeamA", "TeamB", 0, 0, null, Collections.emptyList(),  Collections.emptyList());
 
-        CalculationContext result = rule.calculatePoints(context);
+        CalculationContext result = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(result.teamScore()).isZero();
     }
@@ -34,7 +35,7 @@ class BaseMatchResultRuleTest {
         Result result = createResult("TeamA", "TeamB", true, false);
         CalculationContext context = createContext("TeamA", List.of(result));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(resultContext.teamScore()).isEqualTo(20);
     }
@@ -44,7 +45,7 @@ class BaseMatchResultRuleTest {
         Result result = createResult("TeamA", "TeamB", false, true);
         CalculationContext context = createContext("TeamA", List.of(result));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(resultContext.teamScore()).isEqualTo(-10);
     }
@@ -54,7 +55,7 @@ class BaseMatchResultRuleTest {
         Result result = createResult("TeamA", "TeamB", false, false);
         CalculationContext context = createContext("TeamA", List.of(result));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(resultContext.teamScore()).isEqualTo(5);
     }
@@ -65,7 +66,7 @@ class BaseMatchResultRuleTest {
         Result result = createResult("TeamB", "TeamA", false, true);
         CalculationContext context = createContext("TeamA", List.of(result));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(resultContext.teamScore()).isEqualTo(30);
     }
@@ -76,7 +77,7 @@ class BaseMatchResultRuleTest {
         Result result = createResult("TeamB", "TeamA", true, false);
         CalculationContext context = createContext("TeamA", List.of(result));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(resultContext.teamScore()).isEqualTo(-5);
     }
@@ -87,7 +88,7 @@ class BaseMatchResultRuleTest {
         Result result = createResult("TeamB", "TeamA", false, false);
         CalculationContext context = createContext("TeamA", List.of(result));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(resultContext.teamScore()).isEqualTo(10);
     }
@@ -97,7 +98,7 @@ class BaseMatchResultRuleTest {
         Result result = createResult("TeamB", "TeamC", true, false);
         CalculationContext context = createContext("TeamA", List.of(result));
 
-        CalculationContext resultContext = rule.calculatePoints(context);
+        CalculationContext resultContext = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         assertThat(resultContext.teamScore()).isZero();
     }
@@ -114,7 +115,7 @@ class BaseMatchResultRuleTest {
         );
         CalculationContext context = createContext("TeamA", results);
 
-        CalculationContext result = rule.calculatePoints(context);
+        CalculationContext result = rule.calculatePoints(context, ForecastAlgorithm.initial());
 
         // 20 + 30 + 5 + 10 - 10 - 5 = 50
         assertThat(result.teamScore()).isEqualTo(50);

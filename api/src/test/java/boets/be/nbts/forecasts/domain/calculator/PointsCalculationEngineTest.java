@@ -1,5 +1,6 @@
 package boets.be.nbts.forecasts.domain.calculator;
 
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
 import boets.be.nbts.results.domain.models.Result;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,7 @@ class PointsCalculationEngineTest {
         CalculationContext context = new CalculationContext(
                 18, "TeamA", "TeamC", 0, 0, nextMatch, List.of(previousResult), Collections.emptyList());
 
-        CalculationContext resultContext = engine.calculateTotalPoints(context);
+        CalculationContext resultContext = engine.calculateTotalPoints(context, ForecastAlgorithm.initial());
 
         // Expected: 20 (base) + 10 (next) = 30
         assertThat(resultContext.teamScore()).isEqualTo(30);

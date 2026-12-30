@@ -1,5 +1,7 @@
 package boets.be.nbts.forecasts.domain.calculator;
 
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithmService;
 import boets.be.nbts.common.RapidApiGatekeeper;
 import boets.be.nbts.admin.AdminService;
 import boets.be.nbts.admin.domain.models.ApiCounter;
@@ -80,7 +82,7 @@ class HomeMatchFixtureTest {
                 new ForecastLeague(113, "Allsvenskan", 2026, "SE"), results,
                 List.of(new RoundStandings(17, standings)), 17);
         CalculationContext context = new ForecastService(mock(ForecastRepository.class), mock(ForecastCalculator.class),
-                mock(ResultForecastApi.class))
+                mock(ResultForecastApi.class), mock(ForecastAlgorithmService.class))
                 .prepareDataForForecasting(raw).stream()
                 .filter(item -> item.team().equals("Hammarby FF"))
                 .findFirst().orElseThrow();
@@ -92,7 +94,7 @@ class HomeMatchFixtureTest {
         PointsCalculationEngine engine = new PointsCalculationEngine(List.of(
                 new BaseMatchResultRule(), new OpponentRankRule(), new BoosterRule(),
                 new NextMatchRule(), new HtmlDefinerRule()));
-        CalculationContext scored = engine.calculateTotalPoints(context);
+        CalculationContext scored = engine.calculateTotalPoints(context, ForecastAlgorithm.initial());
 
         assertThat(scored.calculationHtml())
                 .contains("<p><small><b>1. Winst tegen BK Hacken (09/08/2026)</b></small></p><p>Score: 20 + (16 - 4) + 20 (booster) = 52</p>")
@@ -132,8 +134,10 @@ class HomeMatchFixtureTest {
                 new BaseMatchResultRule(), new OpponentRankRule(), new BoosterRule(),
                 new NextMatchRule(), new HtmlDefinerRule()));
         ForecastRepository repository = mock(ForecastRepository.class);
+        ForecastAlgorithmService algorithmService = mock(ForecastAlgorithmService.class);
+        when(algorithmService.getAlgorithms()).thenReturn(List.of(ForecastAlgorithm.initial()));
         ForecastService service = new ForecastService(repository, new ForecastCalculator(engine),
-                mock(ResultForecastApi.class));
+                mock(ResultForecastApi.class), algorithmService);
         CalculationContext context = service.prepareDataForForecasting(raw).stream()
                 .filter(item -> item.team().equals("Kalmar FF"))
                 .findFirst().orElseThrow();
@@ -141,9 +145,9 @@ class HomeMatchFixtureTest {
         assertThat(context.previousResults()).extracting(Result::resultId)
                 .containsExactly(1494221, 1494214, 1494199, 1494233, 1494231, 1494204);
 
-        Forecast forecast = service.createForecast(raw).orElseThrow();
+        Forecast forecast = service.createForecasts(raw).getFirst();
 
-        verify(repository).save(new ForecastEntity(new ForecastRound(17, 113, 2026), List.of(forecast)));
+        verify(repository).save(new ForecastEntity(new ForecastRound("initial", 17, 113, 2026), List.of(forecast)));
         ForecastDetail detail = forecast.forecastDetails().stream()
                 .filter(item -> item.team().equals("Kalmar FF"))
                 .findFirst().orElseThrow();
