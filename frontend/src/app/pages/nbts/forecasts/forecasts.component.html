@@ -6,6 +6,7 @@
     } @else if (leagues().length === 0) {
         <p>Er zijn nog geen competities geselecteerd, dus ook nog geen voorspellingen.</p>
     } @else {
+        <app-forecast-algorithm class="block mb-4" [algorithms]="algorithms()" [(algorithm)]="algorithm" />
         <p-tabs value="all">
             <p-tablist>
                 <p-tab value="all">Alle competities</p-tab>

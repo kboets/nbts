@@ -2,6 +2,7 @@ package boets.be.nbts.forecasts.web;
 
 import boets.be.nbts.forecasts.domain.ForecastService;
 import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithmService;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.ingestion.MissingForecastService;
 import boets.be.nbts.forecasts.ingestion.MissingForecasts;
@@ -30,6 +31,15 @@ public class ForecastController {
 
     private final ForecastService forecastService;
     private final MissingForecastService missingForecastService;
+    private final ForecastAlgorithmService forecastAlgorithmService;
+
+    /**
+     * The names of all stored algorithms, ordered by name: the values the parameter {@code algorithm} can have.
+     */
+    @GetMapping("/forecasts/algorithms")
+    public ResponseEntity<List<String>> getAlgorithms() {
+        return ResponseEntity.ok(forecastAlgorithmService.getAlgorithms().stream().map(ForecastAlgorithm::name).toList());
+    }
 
     @GetMapping("/forecasts/{leagueId}/{round}/{season}")
     public ResponseEntity<List<Forecast>> getForecasts(@PathVariable int leagueId, @PathVariable int round, @PathVariable int season,
