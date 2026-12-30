@@ -1,6 +1,8 @@
 package boets.be.nbts.forecasts.domain;
 
 import boets.be.nbts.forecasts.ingestion.ForecastRawData;
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithmService;
 import boets.be.nbts.forecasts.domain.calculator.CalculationContext;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastRound;
@@ -30,6 +32,7 @@ public class ForecastService {
     private final ForecastRepository forecastRepository;
     private final ForecastCalculator forecastCalculator;
     private final ResultForecastApi resultForecastApi;
+    private final ForecastAlgorithmService forecastAlgorithmService;
 
     /**
      * Forecast the round to forecast of a league, unless that is not needed or not possible:
@@ -66,7 +69,8 @@ public class ForecastService {
             log.info("[FORECASTS] No team of league {} has enough results and a match in round {}, skipping forecasting", rawData.league().name(), rawData.roundToForecast());
             return Optional.empty();
         }
-        Forecast forecast = forecastCalculator.calculate(rawData.league(), calculationContexts);
+        ForecastAlgorithm algorithm = forecastAlgorithmService.getAlgorithm(ForecastAlgorithm.INITIAL);
+        Forecast forecast = forecastCalculator.calculate(rawData.league(), calculationContexts, algorithm);
         ForecastRound forecastRound = new ForecastRound(forecast.round(), rawData.league().leagueId(), rawData.league().season());
         saveForecast(forecastRound, List.of(forecast));
         log.info("[FORECASTS] Forecast successful created for league and round : {}, {}", rawData.league().name(), forecast.round());

@@ -8,6 +8,14 @@ score. When the opponent's score for the same fixture is available,
 `totalOpponentPoints` is null and `totalPoints` remains the team's own score.
 Previously stored forecasts are not automatically recalculated.
 
+### Forecast algorithms
+
+The points of the calculation rules (basic match points, next match, booster)
+are stored in the MongoDB collection `forecast_algorithms`, with the name of the
+algorithm as key. The API stores the algorithm `initial` at startup when it is
+missing, never overwrites it, and uses it for all new forecasts. A change to the
+stored points applies from the next calculated forecast on.
+
 ### Missing forecasts of past rounds
 
 A round is only forecasted automatically before it starts. To calculate the

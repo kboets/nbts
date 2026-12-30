@@ -1,5 +1,7 @@
 package boets.be.nbts.forecasts.domain;
 
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithmService;
 import boets.be.nbts.forecasts.ingestion.ForecastRawData;
 import boets.be.nbts.forecasts.domain.calculator.CalculationContext;
 import boets.be.nbts.forecasts.domain.models.Forecast;
@@ -52,6 +54,9 @@ class ForecastServiceTest {
 
     @Mock
     private ResultForecastApi resultForecastApi;
+
+    @Mock
+    private ForecastAlgorithmService forecastAlgorithmService;
 
     @InjectMocks
     private ForecastService forecastService;
@@ -253,7 +258,8 @@ class ForecastServiceTest {
         ForecastRawData rawData = leagueInRoundSeven("NS");
         Forecast forecast = new Forecast("Allsvenskan", "SE", 7, List.of());
         when(forecastRepository.existsById(new ForecastRound(7, 1, 2026))).thenReturn(false);
-        when(forecastCalculator.calculate(eq(rawData.league()), anyList())).thenReturn(forecast);
+        when(forecastAlgorithmService.getAlgorithm("initial")).thenReturn(ForecastAlgorithm.initial());
+        when(forecastCalculator.calculate(eq(rawData.league()), anyList(), eq(ForecastAlgorithm.initial()))).thenReturn(forecast);
 
         forecastService.forecastRound(rawData);
 
@@ -267,7 +273,7 @@ class ForecastServiceTest {
 
         forecastService.forecastRound(rawData);
 
-        verify(forecastCalculator, never()).calculate(any(), any());
+        verify(forecastCalculator, never()).calculate(any(), any(), any());
         verify(forecastRepository, never()).save(any());
     }
 
@@ -277,7 +283,7 @@ class ForecastServiceTest {
 
         forecastService.forecastRound(rawData);
 
-        verify(forecastCalculator, never()).calculate(any(), any());
+        verify(forecastCalculator, never()).calculate(any(), any(), any());
         verify(forecastRepository, never()).save(any());
     }
 
@@ -287,7 +293,7 @@ class ForecastServiceTest {
 
         forecastService.forecastRound(rawData);
 
-        verify(forecastCalculator, never()).calculate(any(), any());
+        verify(forecastCalculator, never()).calculate(any(), any(), any());
         verify(forecastRepository, never()).save(any());
     }
 
@@ -297,7 +303,7 @@ class ForecastServiceTest {
 
         assertThat(forecastService.createForecast(rawData)).isEmpty();
 
-        verify(forecastCalculator, never()).calculate(any(), any());
+        verify(forecastCalculator, never()).calculate(any(), any(), any());
         verify(forecastRepository, never()).save(any());
     }
 

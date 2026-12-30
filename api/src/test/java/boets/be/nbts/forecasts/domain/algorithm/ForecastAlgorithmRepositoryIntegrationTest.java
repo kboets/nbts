@@ -1,0 +1,59 @@
+package boets.be.nbts.forecasts.domain.algorithm;
+
+import boets.be.nbts.NbtsApplication;
+import boets.be.nbts.SharedMongoContainer;
+import org.bson.Document;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.data.mongodb.autoconfigure.DataMongoAutoConfiguration;
+import org.springframework.boot.data.mongodb.autoconfigure.DataMongoRepositoriesAutoConfiguration;
+import org.springframework.boot.mongodb.autoconfigure.MongoAutoConfiguration;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.data.mongodb.core.MongoTemplate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ForecastAlgorithmRepositoryIntegrationTest {
+
+    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(MongoAutoConfiguration.class, DataMongoAutoConfiguration.class,
+                    DataMongoRepositoriesAutoConfiguration.class))
+            .withUserConfiguration(RepositoryConfiguration.class)
+            .withPropertyValues(
+                    "spring.mongodb.uri=" + SharedMongoContainer.uriForDatabase("nbts_forecast_algorithms"));
+
+    @Test
+    void storesAlgorithmsWithTheirNameAsKeyAndKeepsChangesAfterARestart() {
+        ForecastAlgorithm changed = new ForecastAlgorithm("initial",
+                new ForecastAlgorithm.MatchPoints(21, 6, -11), new ForecastAlgorithm.MatchPoints(31, 11, -6),
+                new ForecastAlgorithm.NextMatchPoints(12, -13), new ForecastAlgorithm.BoosterPoints(22, 14));
+
+        contextRunner.run(context -> {
+            ForecastAlgorithmRepository repository = context.getBean(ForecastAlgorithmRepository.class);
+            repository.deleteAll();
+            ForecastAlgorithmService service = new ForecastAlgorithmService(repository);
+            service.storeInitialAlgorithm();
+
+            assertThat(service.getAlgorithm("initial")).isEqualTo(ForecastAlgorithm.initial());
+            assertThat(context.getBean(MongoTemplate.class).getCollection("forecast_algorithms")
+                    .find(new Document("_id", "initial")).first()).isNotNull();
+
+            repository.save(changed);
+        });
+
+        contextRunner.run(context -> {
+            ForecastAlgorithmService service =
+                    new ForecastAlgorithmService(context.getBean(ForecastAlgorithmRepository.class));
+            service.storeInitialAlgorithm();
+
+            assertThat(service.getAlgorithm("initial")).isEqualTo(changed);
+        });
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @AutoConfigurationPackage(basePackageClasses = NbtsApplication.class)
+    static class RepositoryConfiguration {
+    }
+}
