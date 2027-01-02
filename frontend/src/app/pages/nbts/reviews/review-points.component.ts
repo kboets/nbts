@@ -1,9 +1,9 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
-import { catchError, map, startWith } from 'rxjs/operators';
+import { catchError, map, startWith, switchMap } from 'rxjs/operators';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { TableModule } from 'primeng/table';
 import { ReviewService } from '../../service/review.service';
@@ -37,11 +37,18 @@ export class ReviewPointsComponent {
     private reviewService = inject(ReviewService);
     private errorService = inject(HttpErrorService);
 
+    /** the algorithm whose forecasts are reviewed */
+    readonly algorithm = input.required<string>();
+
     private readonly state = toSignal(
-        this.reviewService.getSummary().pipe(
-            map((data): SummaryState => ({ loading: false, data })),
-            catchError((error: HttpErrorResponse) => of<SummaryState>({ loading: false, error: this.errorService.formatError(error) })),
-            startWith<SummaryState>({ loading: true })
+        toObservable(this.algorithm).pipe(
+            switchMap((algorithm) =>
+                this.reviewService.getSummary(algorithm).pipe(
+                    map((data): SummaryState => ({ loading: false, data })),
+                    catchError((error: HttpErrorResponse) => of<SummaryState>({ loading: false, error: this.errorService.formatError(error) })),
+                    startWith<SummaryState>({ loading: true })
+                )
+            )
         ),
         { initialValue: { loading: true } as SummaryState }
     );

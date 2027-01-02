@@ -9,7 +9,7 @@ import {DEFAULT_ALGORITHM, ForecastService} from '../../service/forecast.service
 import {LeagueService} from '../../service/league.service';
 import {ForecastDetail} from '../../shared/models/forecastDetail';
 import {League} from '../../shared/models/league';
-import {ForecastAlgorithmComponent} from './forecast-algorithm.component';
+import {ForecastAlgorithmComponent} from '../../shared/forecast-algorithm.component';
 import {ForecastAllLeaguesComponent} from './forecast-all-leagues.component';
 import {ForecastLeagueComponent} from './forecast-league.component';
 import {LeagueForecasts} from './league-forecasts';
@@ -36,8 +36,6 @@ export class ForecastsComponent {
 
     /** the algorithm whose forecasts are shown */
     readonly algorithm = signal(DEFAULT_ALGORITHM);
-    /** all algorithms; empty while loading or when they cannot be loaded: the forecasts of the default one are shown then */
-    readonly algorithms = toSignal(this.forecastService.getAlgorithms().pipe(catchError(() => of<string[]>([]))), { initialValue: [] as string[] });
     private readonly algorithm$ = toObservable(this.algorithm);
 
     private readonly state = toSignal(

@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
 import { of, Subject, throwError } from 'rxjs';
 import { ForecastsComponent } from './forecasts.component';
-import { ForecastAlgorithmComponent } from './forecast-algorithm.component';
+import { ForecastAlgorithmComponent } from '../../shared/forecast-algorithm.component';
 import { ForecastAllLeaguesComponent } from './forecast-all-leagues.component';
 import { ForecastLeagueComponent } from './forecast-league.component';
 import { ForecastThresholdComponent } from './forecast-threshold.component';

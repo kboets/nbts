@@ -1,5 +1,6 @@
 package boets.be.nbts.forecasts.web;
 
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithmService;
 import boets.be.nbts.forecasts.review.ForecastReview;
 import boets.be.nbts.forecasts.review.ForecastReviewId;
 import boets.be.nbts.forecasts.review.ForecastReviewQueryService;
@@ -10,6 +11,7 @@ import boets.be.nbts.forecasts.review.MatchOutcome;
 import boets.be.nbts.forecasts.review.OutcomeCounts;
 import boets.be.nbts.forecasts.review.ReviewFilter;
 import boets.be.nbts.forecasts.review.RoundReviews;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
@@ -24,6 +26,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 @WebMvcTest(ForecastReviewController.class)
@@ -35,6 +38,15 @@ class ForecastReviewControllerTest {
 
     @MockitoBean
     private ForecastReviewQueryService forecastReviewQueryService;
+
+    @MockitoBean
+    private ForecastAlgorithmService forecastAlgorithmService;
+
+    @BeforeEach
+    void useTheInitialAlgorithmByDefault() {
+        when(forecastAlgorithmService.nameOrDefault(any())).thenAnswer(call ->
+                call.getArgument(0) == null ? "initial" : call.getArgument(0));
+    }
 
     @Test
     void returnsReviewsPaginatedAndFlattened() {
