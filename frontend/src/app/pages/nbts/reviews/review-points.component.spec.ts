@@ -25,6 +25,7 @@ describe('ReviewPointsComponent', () => {
             providers: [provideZonelessChangeDetection(), { provide: ReviewService, useValue: reviewService }]
         }).compileComponents();
         const fixture = TestBed.createComponent(ReviewPointsComponent);
+        fixture.componentRef.setInput('algorithm', 'initial');
         await fixture.whenStable();
         return { fixture, reviewService };
     }
@@ -36,7 +37,7 @@ describe('ReviewPointsComponent', () => {
     it('shows a row per points range from the lowest up, then the total', async () => {
         const { fixture, reviewService } = await create(of(SUMMARY));
 
-        expect(reviewService.getSummary).toHaveBeenCalledOnceWith();
+        expect(reviewService.getSummary).toHaveBeenCalledOnceWith('initial');
         const rows = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="points-row"]'));
         expect(rows.map((row) => Array.from(row.querySelectorAll('td')).map((cell) => text(cell)))).toEqual([
             ['160 - 179', '2', '1', '1', '0', '50.0%'],
@@ -46,6 +47,17 @@ describe('ReviewPointsComponent', () => {
         ]);
         expect(rows[3].classList).toContain('font-semibold');
         expect(rows[0].querySelector('p-progressbar')).not.toBeNull();
+    });
+
+    it('shows the summary of another algorithm', async () => {
+        const { fixture, reviewService } = await create(of(SUMMARY));
+        reviewService.getSummary.and.returnValue(of({ ...SUMMARY, perPointsRange: SUMMARY.perPointsRange.slice(0, 1) }));
+
+        fixture.componentRef.setInput('algorithm', 'form');
+        await fixture.whenStable();
+
+        expect(reviewService.getSummary.calls.mostRecent().args).toEqual(['form']);
+        expect(fixture.nativeElement.querySelectorAll('[data-testid="points-row"]').length).toBe(2);
     });
 
     it('shows no success rate for a range without played matches', async () => {

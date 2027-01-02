@@ -1,6 +1,10 @@
-import { Component, input, model } from '@angular/core';
+import { Component, inject, model } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { SelectModule } from 'primeng/select';
+import { ForecastService } from '../service/forecast.service';
 
 /**
  * Shows the algorithm the forecasts are calculated with: as text, or as a choice when there is more than one.
@@ -21,8 +25,8 @@ import { SelectModule } from 'primeng/select';
     `
 })
 export class ForecastAlgorithmComponent {
-    /** the names of all algorithms */
-    readonly algorithms = input.required<string[]>();
+    /** the names of all algorithms; empty while loading or when they cannot be loaded: only the shown one is named then */
+    protected readonly algorithms = toSignal(inject(ForecastService).getAlgorithms().pipe(catchError(() => of<string[]>([]))), { initialValue: [] as string[] });
     /** the name of the shown algorithm */
     readonly algorithm = model.required<string>();
 }

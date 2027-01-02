@@ -50,6 +50,7 @@ describe('ReviewRoundsComponent', () => {
             providers: [provideZonelessChangeDetection(), { provide: ReviewService, useValue: reviewService }]
         }).compileComponents();
         const fixture = TestBed.createComponent(ReviewRoundsComponent);
+        fixture.componentRef.setInput('algorithm', 'initial');
         await fixture.whenStable();
         return fixture;
     }
@@ -70,7 +71,7 @@ describe('ReviewRoundsComponent', () => {
         const fixture = await create({ 0: { back: 0, hasOlder: true, leagues: [BUNDESLIGA, JUPILER] } });
         const element: HTMLElement = fixture.nativeElement;
 
-        expect(reviewService.getRoundReviews).toHaveBeenCalledWith(0);
+        expect(reviewService.getRoundReviews).toHaveBeenCalledWith(0, 'initial');
         const leagues = element.querySelectorAll('[data-testid="league"]');
         expect(leagues.length).toBe(2);
         expect(text(leagues[0] as HTMLElement)).toContain('Bundesliga (DE) · ronde 13 · seizoen 2026');
@@ -117,7 +118,7 @@ describe('ReviewRoundsComponent', () => {
         button(element, 'Ouder').click();
         await fixture.whenStable();
 
-        expect(reviewService.getRoundReviews).toHaveBeenCalledWith(1);
+        expect(reviewService.getRoundReviews).toHaveBeenCalledWith(1, 'initial');
         expect(text(element.querySelector('[data-testid="step"]')!)).toBe('1 ronde terug');
         expect(text(element.querySelector('[data-testid="league"]')!)).toContain('ronde 13');
         expect(button(element, 'Ouder').disabled).toBeTrue();
@@ -126,8 +127,23 @@ describe('ReviewRoundsComponent', () => {
         button(element, 'Nieuwer').click();
         await fixture.whenStable();
 
-        expect(reviewService.getRoundReviews.calls.mostRecent().args).toEqual([0]);
+        expect(reviewService.getRoundReviews.calls.mostRecent().args).toEqual([0, 'initial']);
         expect(text(element.querySelector('[data-testid="league"]')!)).toContain('ronde 14');
+    });
+
+    it('starts at the most recent round again for another algorithm', async () => {
+        const fixture = await create({
+            0: { back: 0, hasOlder: true, leagues: [JUPILER] },
+            1: { back: 1, hasOlder: false, leagues: [league({ round: 13 })] }
+        });
+        fixture.componentInstance.older();
+        await fixture.whenStable();
+
+        fixture.componentRef.setInput('algorithm', 'form');
+        await fixture.whenStable();
+
+        expect(reviewService.getRoundReviews.calls.allArgs()).toEqual([[0, 'initial'], [1, 'initial'], [0, 'form']]);
+        expect(text(fixture.nativeElement.querySelector('[data-testid="step"]')!)).toBe('Meest recente ronde');
     });
 
     it('says when there are no reviews yet', async () => {
@@ -146,6 +162,7 @@ describe('ReviewRoundsComponent', () => {
             ]
         }).compileComponents();
         const fixture = TestBed.createComponent(ReviewRoundsComponent);
+        fixture.componentRef.setInput('algorithm', 'initial');
         await fixture.whenStable();
 
         expect(text(fixture.nativeElement)).toContain('Server returned code: 500');

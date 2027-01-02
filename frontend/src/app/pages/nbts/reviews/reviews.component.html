@@ -1,4 +1,5 @@
 <div class="card">
+    <app-forecast-algorithm class="block mb-4" [(algorithm)]="algorithm" />
     <p-tabs value="rounds">
         <p-tablist>
             <p-tab value="rounds">Per ronde</p-tab>
@@ -7,13 +8,13 @@
         </p-tablist>
         <p-tabpanels>
             <p-tabpanel value="rounds">
-                <app-review-rounds />
+                <app-review-rounds [algorithm]="algorithm()" />
             </p-tabpanel>
             <p-tabpanel value="leagues">
-                <app-review-leagues />
+                <app-review-leagues [algorithm]="algorithm()" />
             </p-tabpanel>
             <p-tabpanel value="points">
-                <app-review-points />
+                <app-review-points [algorithm]="algorithm()" />
             </p-tabpanel>
         </p-tabpanels>
     </p-tabs>

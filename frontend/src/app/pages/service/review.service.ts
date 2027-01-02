@@ -4,8 +4,10 @@ import { Observable } from 'rxjs';
 import { ForecastReview, MatchOutcome, ReviewSummary, RoundReviews } from '../shared/models/forecastReview';
 import { Page } from '../shared/models/page';
 
-/** Which reviews to read; a field left out does not filter. */
+/** Which reviews to read; a field left out does not filter, except the algorithm. */
 export interface ReviewFilter {
+    /** only the reviews of the forecasts of this algorithm; the default algorithm when left out */
+    algorithm?: string;
     /** only the reviews of this league (all seasons) */
     leagueId?: number;
     outcome?: MatchOutcome;
@@ -23,17 +25,21 @@ export class ReviewService {
     /**
      * One reviewed round of every league.
      * @param back 0 for the most recent reviewed round of every league, 1 for the one before that, and so on
+     * @param algorithm the algorithm of the reviewed forecasts
      */
-    getRoundReviews(back: number): Observable<RoundReviews> {
-        return this.http.get<RoundReviews>(`${this.baseUrl}/rounds`, { params: { back } });
+    getRoundReviews(back: number, algorithm: string): Observable<RoundReviews> {
+        return this.http.get<RoundReviews>(`${this.baseUrl}/rounds`, { params: { back, algorithm } });
     }
 
     /**
      * A page of reviews, most recent matches first.
-     * @param filter which reviews; a field left out does not filter
+     * @param filter which reviews; see {@link ReviewFilter}
      */
     getReviews(page: number, size: number, filter: ReviewFilter = {}): Observable<Page<ForecastReview>> {
         const params: Record<string, string | number> = { page, size };
+        if (filter.algorithm !== undefined) {
+            params['algorithm'] = filter.algorithm;
+        }
         if (filter.leagueId !== undefined) {
             params['leagueId'] = filter.leagueId;
         }
@@ -48,10 +54,11 @@ export class ReviewService {
 
     /**
      * How the reviewed forecasts turned out: in total, per league and per range of forecast points.
+     * @param algorithm the algorithm of the reviewed forecasts
      * @param minPoints only the reviews of forecasts with at least this many points; leave out for all reviews
      */
-    getSummary(minPoints?: number): Observable<ReviewSummary> {
-        const params: Record<string, number> = minPoints === undefined ? {} : { minPoints };
+    getSummary(algorithm: string, minPoints?: number): Observable<ReviewSummary> {
+        const params: Record<string, string | number> = minPoints === undefined ? { algorithm } : { algorithm, minPoints };
         return this.http.get<ReviewSummary>(`${this.baseUrl}/summary`, { params });
     }
 }

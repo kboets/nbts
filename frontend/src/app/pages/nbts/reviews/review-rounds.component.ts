@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -38,13 +38,19 @@ export class ReviewRoundsComponent {
     protected readonly score = score;
     protected readonly skippedLabel = skippedLabel;
 
-    /** how many reviewed rounds back in time: 0 is the most recent reviewed round of every league */
-    readonly back = signal(0);
+    /** the algorithm whose forecasts are reviewed */
+    readonly algorithm = input.required<string>();
+    /**
+     * how many reviewed rounds back in time: 0 is the most recent reviewed round of every league. Another algorithm
+     * starts at 0 again: it may have fewer reviewed rounds.
+     */
+    readonly back = linkedSignal({ source: this.algorithm, computation: () => 0 });
+    private readonly request = computed(() => ({ back: this.back(), algorithm: this.algorithm() }));
 
     private readonly state = toSignal(
-        toObservable(this.back).pipe(
-            switchMap((back) =>
-                this.reviewService.getRoundReviews(back).pipe(
+        toObservable(this.request).pipe(
+            switchMap(({ back, algorithm }) =>
+                this.reviewService.getRoundReviews(back, algorithm).pipe(
                     map((data): RoundReviewsState => ({ loading: false, data })),
                     catchError((error: HttpErrorResponse) => of<RoundReviewsState>({ loading: false, error: this.errorService.formatError(error) })),
                     startWith<RoundReviewsState>({ loading: true })

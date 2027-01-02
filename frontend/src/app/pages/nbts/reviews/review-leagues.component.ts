@@ -1,9 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { catchError, distinctUntilChanged, map, startWith, switchMap } from 'rxjs/operators';
 import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
@@ -23,6 +23,7 @@ interface LoadState<T> {
 }
 
 interface ReviewsRequest {
+    algorithm: string;
     leagueId: number;
     minPoints: number;
     first: number;
@@ -57,30 +58,25 @@ export class ReviewLeaguesComponent {
     protected readonly pageSizes = PAGE_SIZES;
     protected readonly minPointsOptions = MIN_POINTS_OPTIONS;
 
+    /** the algorithm whose forecasts are reviewed */
+    readonly algorithm = input.required<string>();
     /** only the reviews of forecasts with at least this many points */
     readonly minPoints = signal(DEFAULT_MIN_POINTS);
 
     private readonly summaryState = toSignal(
-        this.reviewService.getSummary().pipe(
-            map((data): LoadState<ReviewSummary> => ({ loading: false, data })),
-            catchError((error: HttpErrorResponse) => of<LoadState<ReviewSummary>>({ loading: false, error: this.errorService.formatError(error) })),
-            startWith<LoadState<ReviewSummary>>({ loading: true })
-        ),
+        toObservable(this.algorithm).pipe(switchMap((algorithm) => this.loadSummary(algorithm))),
         { initialValue: { loading: true } as LoadState<ReviewSummary> }
     );
 
+    private readonly thresholdRequest = computed(() => ({ algorithm: this.algorithm(), minPoints: this.minPoints() }));
     /** the summary of the chosen threshold; not needed (null) for the lowest threshold, which is the full summary */
     private readonly thresholdSummaryState = toSignal(
-        toObservable(this.minPoints).pipe(
-            switchMap((minPoints) => {
+        toObservable(this.thresholdRequest).pipe(
+            switchMap(({ algorithm, minPoints }) => {
                 if (minPoints === DEFAULT_MIN_POINTS) {
                     return of<LoadState<ReviewSummary>>({ loading: false });
                 }
-                return this.reviewService.getSummary(minPoints).pipe(
-                    map((data): LoadState<ReviewSummary> => ({ loading: false, data })),
-                    catchError((error: HttpErrorResponse) => of<LoadState<ReviewSummary>>({ loading: false, error: this.errorService.formatError(error) })),
-                    startWith<LoadState<ReviewSummary>>({ loading: true })
-                );
+                return this.loadSummary(algorithm, minPoints);
             })
         ),
         { initialValue: { loading: false } as LoadState<ReviewSummary> }
@@ -117,12 +113,15 @@ export class ReviewLeaguesComponent {
     });
     readonly thresholdSummaryError = computed(() => this.thresholdSummaryState().error);
 
-    /** the first row and the number of rows of the shown page */
-    readonly page = signal({ first: 0, rows: 20 });
+    /** the first row and the number of rows of the shown page; another algorithm starts at its first page */
+    readonly page = linkedSignal<string, { first: number; rows: number }>({
+        source: this.algorithm,
+        computation: (_algorithm, previous) => ({ first: 0, rows: previous?.value.rows ?? 20 })
+    });
 
     private readonly request = computed<ReviewsRequest | undefined>(() => {
         const league = this.selectedLeague();
-        return league === undefined ? undefined : { leagueId: league.leagueId, minPoints: this.minPoints(), ...this.page() };
+        return league === undefined ? undefined : { algorithm: this.algorithm(), leagueId: league.leagueId, minPoints: this.minPoints(), ...this.page() };
     });
 
     private readonly reviewsState = toSignal(
@@ -132,7 +131,7 @@ export class ReviewLeaguesComponent {
                 if (request === undefined) {
                     return of<LoadState<Page<ForecastReview>>>({ loading: false });
                 }
-                return this.reviewService.getReviews(Math.floor(request.first / request.rows), request.rows, { leagueId: request.leagueId, minPoints: request.minPoints }).pipe(
+                return this.reviewService.getReviews(Math.floor(request.first / request.rows), request.rows, { algorithm: request.algorithm, leagueId: request.leagueId, minPoints: request.minPoints }).pipe(
                     map((data): LoadState<Page<ForecastReview>> => ({ loading: false, data })),
                     catchError((error: HttpErrorResponse) => of<LoadState<Page<ForecastReview>>>({ loading: false, error: this.errorService.formatError(error) })),
                     startWith<LoadState<Page<ForecastReview>>>({ loading: true })
@@ -167,5 +166,13 @@ export class ReviewLeaguesComponent {
         if (first !== this.page().first || rows !== this.page().rows) {
             this.page.set({ first, rows });
         }
+    }
+
+    private loadSummary(algorithm: string, minPoints?: number): Observable<LoadState<ReviewSummary>> {
+        return this.reviewService.getSummary(algorithm, minPoints).pipe(
+            map((data): LoadState<ReviewSummary> => ({ loading: false, data })),
+            catchError((error: HttpErrorResponse) => of<LoadState<ReviewSummary>>({ loading: false, error: this.errorService.formatError(error) })),
+            startWith<LoadState<ReviewSummary>>({ loading: true })
+        );
     }
 }

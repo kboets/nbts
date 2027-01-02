@@ -21,8 +21,8 @@ To add an algorithm, store a document with its own name in `_id` and with all th
 fields of `initial`. The forecasts of past rounds can then be calculated as
 described below.
 
-The forecasts page shows the name of the algorithm, or a choice when there is more
-than one (`GET /forecasts/algorithms`). The dashboard and the reviews page show
+The forecasts page and the reviews page show the name of the algorithm, or a choice
+when there is more than one (`GET /forecasts/algorithms`). The dashboard shows
 `initial`.
 
 The name of the algorithm is part of the key of every forecast and review. The
