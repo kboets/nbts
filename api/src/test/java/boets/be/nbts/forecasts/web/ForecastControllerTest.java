@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -51,6 +52,32 @@ class ForecastControllerTest {
                 .expectStatus().isOk()
                 .expectBody()
                 .json("[\"form\", \"initial\"]");
+    }
+
+    @Test
+    void returnsThePointsOfAnAlgorithm() {
+        when(forecastAlgorithmService.getAlgorithm("initial")).thenReturn(Optional.of(ForecastAlgorithm.initial()));
+
+        restTestClient.get().uri("/api/forecasts/algorithms/initial")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .json("""
+                        {
+                          "name": "initial",
+                          "homeMatch": {"win": 20, "draw": 5, "loss": -10},
+                          "awayMatch": {"win": 30, "draw": 10, "loss": -5},
+                          "nextMatch": {"home": 10, "away": -10},
+                          "booster": {"firstMatch": 20, "secondMatch": 10}
+                        }
+                        """);
+    }
+
+    @Test
+    void doesNotFindAnUnknownAlgorithm() {
+        when(forecastAlgorithmService.getAlgorithm("unknown")).thenReturn(Optional.empty());
+
+        restTestClient.get().uri("/api/forecasts/algorithms/unknown").exchange().expectStatus().isNotFound();
     }
 
     @Test

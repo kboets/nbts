@@ -8,6 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Sort;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,6 +41,15 @@ class ForecastAlgorithmServiceTest {
         service.storeInitialAlgorithm();
 
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void returnsTheAlgorithmWithTheGivenName() {
+        when(repository.findById("initial")).thenReturn(Optional.of(ForecastAlgorithm.initial()));
+        when(repository.findById("unknown")).thenReturn(Optional.empty());
+
+        assertThat(service.getAlgorithm("initial")).contains(ForecastAlgorithm.initial());
+        assertThat(service.getAlgorithm("unknown")).isEmpty();
     }
 
     @Test

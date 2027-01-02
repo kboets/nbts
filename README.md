@@ -23,7 +23,8 @@ described below.
 
 The forecasts page and the reviews page show the name of the algorithm, or a choice
 when there is more than one (`GET /forecasts/algorithms`). The dashboard shows
-`initial`.
+`initial`. The configuration page shows the points of an algorithm
+(`GET /forecasts/algorithms/{name}`); they cannot be changed there.
 
 The name of the algorithm is part of the key of every forecast and review. The
 endpoints that read them take an optional `algorithm` parameter, `initial` by

@@ -7,6 +7,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -33,5 +34,12 @@ public class ForecastAlgorithmService {
      */
     public List<ForecastAlgorithm> getAlgorithms() {
         return forecastAlgorithmRepository.findAll(Sort.by("name"));
+    }
+
+    /**
+     * The stored algorithm with the given name, or empty when there is none.
+     */
+    public Optional<ForecastAlgorithm> getAlgorithm(String name) {
+        return forecastAlgorithmRepository.findById(name);
     }
 }

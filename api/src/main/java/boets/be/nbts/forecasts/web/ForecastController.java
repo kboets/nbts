@@ -41,6 +41,14 @@ public class ForecastController {
         return ResponseEntity.ok(forecastAlgorithmService.getAlgorithms().stream().map(ForecastAlgorithm::name).toList());
     }
 
+    /**
+     * The points of one algorithm; not found when no algorithm has that name.
+     */
+    @GetMapping("/forecasts/algorithms/{name}")
+    public ResponseEntity<ForecastAlgorithm> getAlgorithm(@PathVariable String name) {
+        return ResponseEntity.of(forecastAlgorithmService.getAlgorithm(name));
+    }
+
     @GetMapping("/forecasts/{leagueId}/{round}/{season}")
     public ResponseEntity<List<Forecast>> getForecasts(@PathVariable int leagueId, @PathVariable int round, @PathVariable int season,
                                                        @RequestParam(defaultValue = ForecastAlgorithm.INITIAL) String algorithm) {

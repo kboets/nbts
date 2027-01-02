@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Forecast } from '../shared/models/forecast';
+import { ForecastAlgorithm } from '../shared/models/forecastAlgorithm';
 import { Page } from '../shared/models/page';
 
 /** The algorithm the API always has, and uses when none is asked for. */
@@ -17,6 +18,11 @@ export class ForecastService {
     /** the names of the algorithms the forecasts are calculated with */
     getAlgorithms(): Observable<string[]> {
         return this.http.get<string[]>(`${this.baseUrl}/forecasts/algorithms`);
+    }
+
+    /** the points of one algorithm */
+    getAlgorithm(name: string): Observable<ForecastAlgorithm> {
+        return this.http.get<ForecastAlgorithm>(`${this.baseUrl}/forecasts/algorithms/${encodeURIComponent(name)}`);
     }
 
     /** retrieve the forecasts of an algorithm for a specific league, round and season */
