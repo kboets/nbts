@@ -1,0 +1,56 @@
+<p-toast />
+<p-confirmdialog [style]="{ width: 'min(32rem, 94vw)' }" />
+<div class="card">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <app-forecast-algorithm [(algorithm)]="algorithm" />
+        <div class="flex flex-wrap items-center gap-4">
+            <p-tag value="Alleen-lezen" icon="pi pi-lock" severity="secondary" />
+            <p-button label="Nieuw algoritme" icon="pi pi-plus" (onClick)="adding.set(true)" />
+            <p-button label="Verwijderen" icon="pi pi-trash" severity="danger" [outlined]="true" [disabled]="!canDelete()" [loading]="deleting()" (onClick)="confirmDelete()" />
+        </div>
+    </div>
+    @if (!canDelete()) {
+        <p class="text-muted-color">Dit is het enige algoritme. Het kan pas verwijderd worden als er een ander is.</p>
+    }
+    @if (loading()) {
+        <p>Algoritme laden...</p>
+    } @else if (error()) {
+        <p class="text-red-500">{{ error() }}</p>
+    } @else {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            @for (rule of rules(); track rule.title) {
+                <section class="border border-surface rounded-border p-4" data-testid="rule">
+                    <h2 class="font-semibold! text-xl! m-0! mb-1!">{{ rule.title }}</h2>
+                    <p class="text-muted-color mb-4">{{ rule.explanation }}</p>
+                    <dl class="m-0">
+                        @for (row of rule.rows; track row.label) {
+                            <div class="flex justify-between py-2 border-t border-surface" data-testid="points">
+                                <dt>{{ row.label }}</dt>
+                                <dd class="m-0 font-semibold">{{ row.points }}</dd>
+                            </div>
+                        }
+                    </dl>
+                </section>
+            }
+        </div>
+        <p class="text-muted-color mt-6!">
+            De punten voor de plaats van de tegenstander in de stand zijn voor elk algoritme gelijk: bij winst of gelijkspel het aantal ploegen min zijn plaats erbij, bij verlies zijn plaats eraf.
+        </p>
+    }
+</div>
+<p-dialog
+    [visible]="adding()"
+    (visibleChange)="adding.set($event)"
+    header="Nieuw algoritme"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    [style]="{ width: 'min(52rem, 94vw)', maxHeight: '94vh' }"
+    closeAriaLabel="Sluiten"
+    appendTo="body"
+>
+    <!-- created again every time it opens, so it starts empty -->
+    @if (adding()) {
+        <app-algorithm-form [names]="choice().algorithms()" (added)="onAdded($event)" (cancelled)="adding.set(false)" />
+    }
+</p-dialog>

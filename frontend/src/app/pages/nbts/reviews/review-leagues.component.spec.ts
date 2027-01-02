@@ -46,7 +46,7 @@ describe('ReviewLeaguesComponent', () => {
 
     async function create(summary = of(SUMMARY), thresholdSummary = of(SUMMARY_AT_200)) {
         reviewService = jasmine.createSpyObj<ReviewService>('ReviewService', ['getSummary', 'getReviews']);
-        reviewService.getSummary.and.callFake((minPoints?: number) => (minPoints === undefined ? summary : thresholdSummary));
+        reviewService.getSummary.and.callFake((_algorithm: string, minPoints?: number) => (minPoints === undefined ? summary : thresholdSummary));
         reviewService.getReviews.and.callFake((pageNumber: number, size: number, filter: ReviewFilter = {}) =>
             of(page([review({ leagueId: filter.leagueId, round: 14 - pageNumber }), review({ leagueId: filter.leagueId, season: 2025, round: 30, team: 'Brugge' })], pageNumber, size, 45)));
         await TestBed.configureTestingModule({
@@ -54,6 +54,7 @@ describe('ReviewLeaguesComponent', () => {
             providers: [provideZonelessChangeDetection(), { provide: ReviewService, useValue: reviewService }]
         }).compileComponents();
         const fixture = TestBed.createComponent(ReviewLeaguesComponent);
+        fixture.componentRef.setInput('algorithm', 'initial');
         await fixture.whenStable();
         return fixture;
     }
@@ -70,7 +71,7 @@ describe('ReviewLeaguesComponent', () => {
         const fixture = await create();
         const element: HTMLElement = fixture.nativeElement;
 
-        expect(reviewService.getReviews).toHaveBeenCalledOnceWith(0, 20, { leagueId: 78, minPoints: 160 });
+        expect(reviewService.getReviews).toHaveBeenCalledOnceWith(0, 20, { algorithm: 'initial', leagueId: 78, minPoints: 160 });
         expect(text(element.querySelector('[data-testid="league-totals"]')!)).toBe('1 gespeeld · 1 gewonnen · 0 gelijk · 0 verloren · 100.0%');
         const rows = element.querySelectorAll('tbody tr');
         expect(rows.length).toBe(2);
@@ -82,12 +83,12 @@ describe('ReviewLeaguesComponent', () => {
         const fixture = await create();
         fixture.componentInstance.onPage({ first: 20, rows: 20 });
         await fixture.whenStable();
-        expect(reviewService.getReviews).toHaveBeenCalledWith(1, 20, { leagueId: 78, minPoints: 160 });
+        expect(reviewService.getReviews).toHaveBeenCalledWith(1, 20, { algorithm: 'initial', leagueId: 78, minPoints: 160 });
 
         fixture.componentInstance.selectLeague(144);
         await fixture.whenStable();
 
-        expect(reviewService.getReviews.calls.mostRecent().args).toEqual([0, 20, { leagueId: 144, minPoints: 160 }]);
+        expect(reviewService.getReviews.calls.mostRecent().args).toEqual([0, 20, { algorithm: 'initial', leagueId: 144, minPoints: 160 }]);
         expect(fixture.componentInstance.page()).toEqual({ first: 0, rows: 20 });
         expect(text(fixture.nativeElement.querySelector('[data-testid="league-totals"]')!))
             .toBe('3 gespeeld · 2 gewonnen · 1 gelijk · 0 verloren · 66.7% · 1 niet gespeeld');
@@ -99,7 +100,7 @@ describe('ReviewLeaguesComponent', () => {
         fixture.componentInstance.onPage({ first: 0, rows: 50 });
         await fixture.whenStable();
 
-        expect(reviewService.getReviews.calls.mostRecent().args).toEqual([0, 50, { leagueId: 78, minPoints: 160 }]);
+        expect(reviewService.getReviews.calls.mostRecent().args).toEqual([0, 50, { algorithm: 'initial', leagueId: 78, minPoints: 160 }]);
     });
 
     it('says when there are no reviews yet', async () => {
@@ -119,7 +120,7 @@ describe('ReviewLeaguesComponent', () => {
         const fixture = await create();
 
         expect(fixture.componentInstance.minPoints()).toBe(160);
-        expect(reviewService.getSummary).toHaveBeenCalledOnceWith();
+        expect(reviewService.getSummary).toHaveBeenCalledOnceWith('initial', undefined);
         const buttons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="min-points"] button, [data-testid="min-points"] [role="radio"], [data-testid="min-points"] .p-togglebutton'));
         expect(buttons.map((button) => text(button))).toEqual(['160+', '170+', '180+', '190+', '200+']);
     });
@@ -132,8 +133,8 @@ describe('ReviewLeaguesComponent', () => {
         fixture.componentInstance.selectMinPoints(200);
         await fixture.whenStable();
 
-        expect(reviewService.getSummary).toHaveBeenCalledWith(200);
-        expect(reviewService.getReviews.calls.mostRecent().args).toEqual([0, 20, { leagueId: 78, minPoints: 200 }]);
+        expect(reviewService.getSummary).toHaveBeenCalledWith('initial', 200);
+        expect(reviewService.getReviews.calls.mostRecent().args).toEqual([0, 20, { algorithm: 'initial', leagueId: 78, minPoints: 200 }]);
         // the Bundesliga has no reviews of 200+, but stays chosen
         expect(text(fixture.nativeElement.querySelector('[data-testid="league-totals"]')!)).toBe('0 gespeeld · 0 gewonnen · 0 gelijk · 0 verloren');
 
@@ -141,13 +142,29 @@ describe('ReviewLeaguesComponent', () => {
         await fixture.whenStable();
 
         expect(text(fixture.nativeElement.querySelector('[data-testid="league-totals"]')!)).toBe('1 gespeeld · 0 gewonnen · 0 gelijk · 1 verloren · 0.0%');
-        expect(reviewService.getReviews.calls.mostRecent().args).toEqual([0, 20, { leagueId: 144, minPoints: 200 }]);
+        expect(reviewService.getReviews.calls.mostRecent().args).toEqual([0, 20, { algorithm: 'initial', leagueId: 144, minPoints: 200 }]);
 
         fixture.componentInstance.selectMinPoints(160);
         await fixture.whenStable();
 
         expect(text(fixture.nativeElement.querySelector('[data-testid="league-totals"]')!)).toBe('3 gespeeld · 2 gewonnen · 1 gelijk · 0 verloren · 66.7% · 1 niet gespeeld');
         expect(reviewService.getSummary).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows another algorithm from its first page, and keeps the league, the threshold and the page size', async () => {
+        const fixture = await create();
+        fixture.componentInstance.selectLeague(144);
+        fixture.componentInstance.selectMinPoints(200);
+        fixture.componentInstance.onPage({ first: 10, rows: 10 });
+        await fixture.whenStable();
+        reviewService.getReviews.calls.reset();
+        reviewService.getSummary.calls.reset();
+
+        fixture.componentRef.setInput('algorithm', 'form');
+        await fixture.whenStable();
+
+        expect(reviewService.getSummary.calls.allArgs()).toEqual([['form', undefined], ['form', 200]]);
+        expect(reviewService.getReviews).toHaveBeenCalledOnceWith(0, 10, { algorithm: 'form', leagueId: 144, minPoints: 200 });
     });
 
     it('keeps the threshold when the chosen button is clicked off', async () => {
