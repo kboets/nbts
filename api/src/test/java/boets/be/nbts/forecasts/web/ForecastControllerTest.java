@@ -1,6 +1,7 @@
 package boets.be.nbts.forecasts.web;
 
 import boets.be.nbts.forecasts.domain.ForecastService;
+import boets.be.nbts.forecasts.domain.algorithm.AlgorithmExistsException;
 import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
 import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithmDeletionService;
 import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithmService;
@@ -11,6 +12,8 @@ import boets.be.nbts.forecasts.ingestion.MissingForecastService;
 import boets.be.nbts.forecasts.ingestion.MissingForecasts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -25,6 +28,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -91,6 +96,50 @@ class ForecastControllerTest {
         when(forecastAlgorithmService.getAlgorithm("unknown")).thenReturn(Optional.empty());
 
         restTestClient.get().uri("/api/forecasts/algorithms/unknown").exchange().expectStatus().isNotFound();
+    }
+
+    private static final String NEW_ALGORITHM = """
+            {
+              "name": " form ",
+              "homeMatch": {"win": 20, "draw": 5, "loss": -10},
+              "awayMatch": {"win": 30, "draw": 10, "loss": -5},
+              "nextMatch": {"home": 10, "away": -10},
+              "booster": {"firstMatch": 20, "secondMatch": 0}
+            }
+            """;
+
+    private RestTestClient.ResponseSpec add(String algorithm) {
+        return restTestClient.post().uri("/api/forecasts/algorithms").contentType(MediaType.APPLICATION_JSON)
+                .body(algorithm).exchange();
+    }
+
+    @Test
+    void addsAnAlgorithmUnlessItExists() {
+        ForecastAlgorithm initial = ForecastAlgorithm.initial();
+        ForecastAlgorithm form = new ForecastAlgorithm("form", initial.homeMatch(), initial.awayMatch(),
+                initial.nextMatch(), new ForecastAlgorithm.BoosterPoints(20, 0));
+        when(forecastAlgorithmService.addAlgorithm(form)).thenReturn(form).thenThrow(new AlgorithmExistsException("form"));
+
+        add(NEW_ALGORITHM).expectStatus().isCreated().expectBody().jsonPath("$.name").isEqualTo("form");
+        add(NEW_ALGORITHM).expectStatus().isEqualTo(409);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "\" form \"        | \" \"",
+            "\" form \"        | \"a/b\"",
+            "\" form \"        | null",
+            "\"draw\": 5,      | ''",
+            "\"win\": 20       | \"win\": null",
+            "\"win\": 20       | \"win\": 1001",
+            "\"firstMatch\": 20 | \"firstMatch\": -1",
+            "\"nextMatch\"     | \"other\""
+    })
+    void refusesAnIncompleteOrInvalidAlgorithm(String valid, String invalid) {
+        String algorithm = NEW_ALGORITHM.replace(valid, invalid);
+
+        add(algorithm).expectStatus().isBadRequest();
+        verify(forecastAlgorithmService, never()).addAlgorithm(any());
     }
 
     @Test

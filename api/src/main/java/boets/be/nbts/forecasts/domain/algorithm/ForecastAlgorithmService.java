@@ -3,6 +3,7 @@ package boets.be.nbts.forecasts.domain.algorithm;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
@@ -42,6 +43,24 @@ public class ForecastAlgorithmService {
      */
     public Optional<ForecastAlgorithm> getAlgorithm(String name) {
         return forecastAlgorithmRepository.findById(name);
+    }
+
+    /**
+     * Store a new algorithm. It is used from the next calculated forecast on.
+     * @throws AlgorithmExistsException when there is an algorithm with that name, in upper or lower case
+     */
+    public ForecastAlgorithm addAlgorithm(ForecastAlgorithm algorithm) {
+        if (getAlgorithms().stream().anyMatch(stored -> stored.name().equalsIgnoreCase(algorithm.name()))) {
+            throw new AlgorithmExistsException(algorithm.name());
+        }
+        try {
+            // insert never overwrites, also not an algorithm that was added in the meantime
+            ForecastAlgorithm added = forecastAlgorithmRepository.insert(algorithm);
+            log.info("[FORECASTS] Added forecast algorithm {}", added.name());
+            return added;
+        } catch (DuplicateKeyException e) {
+            throw new AlgorithmExistsException(algorithm.name());
+        }
     }
 
     /**

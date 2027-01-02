@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 import { ConfigurationComponent } from './configuration.component';
+import { AlgorithmFormComponent } from './algorithm-form.component';
 import { ForecastService } from '../../service/forecast.service';
 import { ForecastAlgorithmComponent } from '../../shared/forecast-algorithm.component';
 import { ForecastAlgorithm } from '../../shared/models/forecastAlgorithm';
@@ -82,6 +83,29 @@ describe('ConfigurationComponent', () => {
         expect(fixture.componentInstance.algorithm()).toBe('form');
         expect(fixture.nativeElement.querySelector('[data-testid="algorithm"]').textContent).toBe('form');
         expect(deleteButton(fixture.nativeElement).disabled).toBeTrue();
+    });
+
+    it('opens an empty form and shows the algorithm that is added', async () => {
+        let names = ['initial'];
+        const fixture = await create({
+            getAlgorithms: () => of(names),
+            getAlgorithm: (name: string) => of({ ...INITIAL, name }),
+            addAlgorithm: (algorithm: ForecastAlgorithm) => {
+                names = ['form', 'initial'];
+                return of(algorithm);
+            }
+        });
+        (Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find((button) => button.textContent!.includes('Nieuw algoritme')) as HTMLButtonElement).click();
+        await fixture.whenStable();
+        const form = fixture.debugElement.query(By.directive(AlgorithmFormComponent)).componentInstance as AlgorithmFormComponent;
+        form.form.setValue({ ...INITIAL, name: 'form' });
+        form.save();
+        await fixture.whenStable();
+
+        expect(fixture.componentInstance.adding()).toBeFalse();
+        expect(fixture.componentInstance.algorithm()).toBe('form');
+        expect(fixture.nativeElement.querySelector('app-forecast-algorithm p-select').textContent).toContain('form');
+        expect(deleteButton(fixture.nativeElement).disabled).toBeFalse();
     });
 
     it('deletes nothing when the confirmation is cancelled', async () => {

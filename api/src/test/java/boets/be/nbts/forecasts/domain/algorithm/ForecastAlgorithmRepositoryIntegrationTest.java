@@ -11,9 +11,11 @@ import org.springframework.boot.data.mongodb.autoconfigure.DataMongoRepositories
 import org.springframework.boot.mongodb.autoconfigure.MongoAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ForecastAlgorithmRepositoryIntegrationTest {
 
@@ -45,7 +47,9 @@ class ForecastAlgorithmRepositoryIntegrationTest {
                     .find(new Document("_id", "initial")).first()).isNotNull();
 
             repository.save(changed);
-            repository.save(another);
+            assertThat(service.addAlgorithm(another)).isEqualTo(another);
+            assertThatThrownBy(() -> service.addAlgorithm(another)).isInstanceOf(AlgorithmExistsException.class);
+            assertThatThrownBy(() -> repository.insert(another)).isInstanceOf(DuplicateKeyException.class);
         });
 
         contextRunner.run(context -> {

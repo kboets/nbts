@@ -6,12 +6,14 @@ import { catchError, map, startWith, switchMap } from 'rxjs/operators';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { DialogModule } from 'primeng/dialog';
 import { ToastModule } from 'primeng/toast';
 import { TagModule } from 'primeng/tag';
 import { DEFAULT_ALGORITHM, ForecastService } from '../../service/forecast.service';
 import { HttpErrorService } from '../../service/http-error.service';
 import { ForecastAlgorithmComponent } from '../../shared/forecast-algorithm.component';
 import { ForecastAlgorithm, MatchPoints } from '../../shared/models/forecastAlgorithm';
+import { AlgorithmFormComponent } from './algorithm-form.component';
 
 interface AlgorithmState {
     loading: boolean;
@@ -27,12 +29,13 @@ interface RulePoints {
 }
 
 /**
- * The points of a stored algorithm, per calculation rule. The points can only be read; the algorithm can be deleted.
+ * The points of a stored algorithm, per calculation rule. The points can only be read; the algorithm can be deleted,
+ * and a new one added.
  */
 @Component({
     selector: 'app-configuration',
     standalone: true,
-    imports: [ButtonModule, ConfirmDialogModule, TagModule, ToastModule, ForecastAlgorithmComponent],
+    imports: [ButtonModule, ConfirmDialogModule, DialogModule, TagModule, ToastModule, ForecastAlgorithmComponent, AlgorithmFormComponent],
     providers: [ConfirmationService, MessageService],
     templateUrl: './configuration.component.html'
 })
@@ -42,7 +45,7 @@ export class ConfigurationComponent {
     private confirmationService = inject(ConfirmationService);
     private messageService = inject(MessageService);
 
-    private readonly choice = viewChild.required(ForecastAlgorithmComponent);
+    protected readonly choice = viewChild.required(ForecastAlgorithmComponent);
 
     /** the name of the shown algorithm */
     readonly algorithm = signal(DEFAULT_ALGORITHM);
@@ -66,6 +69,17 @@ export class ConfigurationComponent {
         const algorithm = this.state().data;
         return algorithm === undefined ? [] : rulesOf(algorithm);
     });
+
+    /** the form for a new algorithm is open */
+    readonly adding = signal(false);
+
+    /** shows the new algorithm */
+    onAdded({ name }: ForecastAlgorithm) {
+        this.adding.set(false);
+        this.messageService.add({ severity: 'success', summary: 'Toegevoegd', detail: `Algoritme "${name}" is toegevoegd. De volgende voorspellingen worden er ook mee berekend.` });
+        this.algorithm.set(name);
+        this.choice().reload();
+    }
 
     readonly deleting = signal(false);
     /** the only algorithm cannot be deleted */

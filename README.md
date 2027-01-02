@@ -17,8 +17,8 @@ there is no algorithm at all and never overwrites it. Every round is forecasted 
 algorithm. A new or changed algorithm is used from the next calculated forecast
 on, without a restart; existing forecasts are not changed.
 
-To add an algorithm, store a document with its own name in `_id` and with all the
-fields of `initial`. The forecasts of past rounds can then be calculated as
+To add an algorithm, use the form on the configuration page
+(`POST /forecasts/algorithms`). The name and all points are required. The forecasts of past rounds can then be calculated as
 described below.
 
 The forecasts page and the reviews page show the name of the algorithm, or a choice

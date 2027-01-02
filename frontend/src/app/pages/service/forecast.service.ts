@@ -25,6 +25,11 @@ export class ForecastService {
         return this.http.get<ForecastAlgorithm>(`${this.baseUrl}/forecasts/algorithms/${encodeURIComponent(name)}`);
     }
 
+    /** add an algorithm; the API refuses a name that exists (409) */
+    addAlgorithm(algorithm: ForecastAlgorithm): Observable<ForecastAlgorithm> {
+        return this.http.post<ForecastAlgorithm>(`${this.baseUrl}/forecasts/algorithms`, algorithm);
+    }
+
     /** delete an algorithm with all its forecasts and reviews; the API refuses to delete the only one (409) */
     deleteAlgorithm(name: string): Observable<void> {
         return this.http.delete<void>(`${this.baseUrl}/forecasts/algorithms/${encodeURIComponent(name)}`);

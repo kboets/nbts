@@ -5,12 +5,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Sort;
 
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -64,6 +66,18 @@ class ForecastAlgorithmServiceTest {
         assertThat(service.nameOrDefault(null)).isEqualTo("initial");
         assertThat(service.nameOrDefault(null)).isEqualTo("form");
         assertThat(service.nameOrDefault(null)).isEqualTo("initial");
+    }
+
+    @Test
+    void addsAnAlgorithmButNeverOverOneWithTheSameName() {
+        when(repository.findAll(Sort.by("name"))).thenReturn(List.of(ForecastAlgorithm.initial()));
+        when(repository.insert(named("form"))).thenReturn(named("form"));
+        when(repository.insert(named("meantime"))).thenThrow(new DuplicateKeyException("added in the meantime"));
+
+        assertThat(service.addAlgorithm(named("form"))).isEqualTo(named("form"));
+        assertThatThrownBy(() -> service.addAlgorithm(named("Initial"))).isInstanceOf(AlgorithmExistsException.class);
+        assertThatThrownBy(() -> service.addAlgorithm(named("meantime"))).isInstanceOf(AlgorithmExistsException.class);
+        verify(repository, never()).insert(named("Initial"));
     }
 
     private static ForecastAlgorithm named(String name) {

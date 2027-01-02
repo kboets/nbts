@@ -5,6 +5,7 @@
         <app-forecast-algorithm [(algorithm)]="algorithm" />
         <div class="flex flex-wrap items-center gap-4">
             <p-tag value="Alleen-lezen" icon="pi pi-lock" severity="secondary" />
+            <p-button label="Nieuw algoritme" icon="pi pi-plus" (onClick)="adding.set(true)" />
             <p-button label="Verwijderen" icon="pi pi-trash" severity="danger" [outlined]="true" [disabled]="!canDelete()" [loading]="deleting()" (onClick)="confirmDelete()" />
         </div>
     </div>
@@ -37,3 +38,19 @@
         </p>
     }
 </div>
+<p-dialog
+    [visible]="adding()"
+    (visibleChange)="adding.set($event)"
+    header="Nieuw algoritme"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    [style]="{ width: 'min(52rem, 94vw)', maxHeight: '94vh' }"
+    closeAriaLabel="Sluiten"
+    appendTo="body"
+>
+    <!-- created again every time it opens, so it starts empty -->
+    @if (adding()) {
+        <app-algorithm-form [names]="choice().algorithms()" (added)="onAdded($event)" (cancelled)="adding.set(false)" />
+    }
+</p-dialog>
