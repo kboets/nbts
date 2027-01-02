@@ -66,4 +66,10 @@ class ForecastReviewRepositoryCustomImpl implements ForecastReviewRepositoryCust
                 .toArray(Criteria[]::new);
         return mongoTemplate.find(new Query(Criteria.where(ALGORITHM).is(algorithm).orOperator(perRound)), ForecastReview.class);
     }
+
+    @Override
+    public long deleteByAlgorithm(String algorithm) {
+        return mongoTemplate.remove(new Query(Criteria.where(ALGORITHM).is(algorithm)), ForecastReview.class)
+                .getDeletedCount();
+    }
 }

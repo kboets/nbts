@@ -26,8 +26,8 @@ class ForecastAlgorithmServiceTest {
     private ForecastAlgorithmService service;
 
     @Test
-    void storesTheInitialAlgorithmWhenItIsMissing() {
-        when(repository.existsById("initial")).thenReturn(false);
+    void storesTheInitialAlgorithmWhenThereIsNone() {
+        when(repository.count()).thenReturn(0L);
 
         service.storeInitialAlgorithm();
 
@@ -35,8 +35,8 @@ class ForecastAlgorithmServiceTest {
     }
 
     @Test
-    void doesNotOverwriteTheStoredInitialAlgorithm() {
-        when(repository.existsById("initial")).thenReturn(true);
+    void storesNothingWhenThereIsAnAlgorithm() {
+        when(repository.count()).thenReturn(1L);
 
         service.storeInitialAlgorithm();
 
@@ -50,6 +50,25 @@ class ForecastAlgorithmServiceTest {
 
         assertThat(service.getAlgorithm("initial")).contains(ForecastAlgorithm.initial());
         assertThat(service.getAlgorithm("unknown")).isEmpty();
+    }
+
+    @Test
+    void usesTheInitialAlgorithmByDefaultOrTheFirstWhenItIsDeleted() {
+        ForecastAlgorithm initial = ForecastAlgorithm.initial();
+        when(repository.findAll(Sort.by("name")))
+                .thenReturn(List.of(named("form"), initial))
+                .thenReturn(List.of(named("form"), named("other")))
+                .thenReturn(List.of());
+
+        assertThat(service.nameOrDefault("other")).isEqualTo("other");
+        assertThat(service.nameOrDefault(null)).isEqualTo("initial");
+        assertThat(service.nameOrDefault(null)).isEqualTo("form");
+        assertThat(service.nameOrDefault(null)).isEqualTo("initial");
+    }
+
+    private static ForecastAlgorithm named(String name) {
+        ForecastAlgorithm initial = ForecastAlgorithm.initial();
+        return new ForecastAlgorithm(name, initial.homeMatch(), initial.awayMatch(), initial.nextMatch(), initial.booster());
     }
 
     @Test

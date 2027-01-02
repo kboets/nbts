@@ -22,4 +22,10 @@ public interface ForecastReviewRepositoryCustom {
      * All reviews of the algorithm of the given rounds, in no particular order.
      */
     List<ForecastReview> findByRounds(String algorithm, Collection<ReviewedRound> rounds);
+
+    /**
+     * Delete all reviews of the algorithm.
+     * @return the number of reviews deleted
+     */
+    long deleteByAlgorithm(String algorithm);
 }

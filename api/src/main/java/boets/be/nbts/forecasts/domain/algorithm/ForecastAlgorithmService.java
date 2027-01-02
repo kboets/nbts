@@ -17,12 +17,13 @@ public class ForecastAlgorithmService {
     private final ForecastAlgorithmRepository forecastAlgorithmRepository;
 
     /**
-     * Store the initial algorithm when it is missing. A stored one is never overwritten.
+     * Store the initial algorithm when there is no algorithm at all. A stored one is never overwritten, and a deleted
+     * one does not come back as long as there is another algorithm.
      * This runs before any other bean can use this service, so before the first forecast is calculated.
      */
     @PostConstruct
     void storeInitialAlgorithm() {
-        if (!forecastAlgorithmRepository.existsById(ForecastAlgorithm.INITIAL)) {
+        if (forecastAlgorithmRepository.count() == 0) {
             forecastAlgorithmRepository.save(ForecastAlgorithm.initial());
             log.info("[FORECASTS] Stored forecast algorithm {}", ForecastAlgorithm.INITIAL);
         }
@@ -41,5 +42,17 @@ public class ForecastAlgorithmService {
      */
     public Optional<ForecastAlgorithm> getAlgorithm(String name) {
         return forecastAlgorithmRepository.findById(name);
+    }
+
+    /**
+     * The given name or, when it is null, the name of the default algorithm: the initial one, or the first by name when
+     * the initial one is deleted.
+     */
+    public String nameOrDefault(String name) {
+        if (name != null) {
+            return name;
+        }
+        List<String> names = getAlgorithms().stream().map(ForecastAlgorithm::name).toList();
+        return names.isEmpty() || names.contains(ForecastAlgorithm.INITIAL) ? ForecastAlgorithm.INITIAL : names.getFirst();
     }
 }

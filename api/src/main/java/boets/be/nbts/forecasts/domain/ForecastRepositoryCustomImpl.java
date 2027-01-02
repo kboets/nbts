@@ -10,6 +10,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
 import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -137,6 +138,12 @@ class ForecastRepositoryCustomImpl implements ForecastRepositoryCustom {
                 .getMappedResults().stream()
                 .map(RoundRow::id)
                 .toList();
+    }
+
+    @Override
+    public long deleteByAlgorithm(String algorithm) {
+        return mongoTemplate.remove(new Query(Criteria.where("_id.algorithm").is(algorithm)), ForecastEntity.class)
+                .getDeletedCount();
     }
 
     private static AggregationOperation ofAlgorithm(String algorithm) {

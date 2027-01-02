@@ -2,11 +2,14 @@ package boets.be.nbts.forecasts.web;
 
 import boets.be.nbts.forecasts.domain.ForecastService;
 import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithm;
+import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithmDeletionService;
 import boets.be.nbts.forecasts.domain.algorithm.ForecastAlgorithmService;
+import boets.be.nbts.forecasts.domain.algorithm.LastAlgorithmException;
 import boets.be.nbts.forecasts.domain.models.Forecast;
 import boets.be.nbts.forecasts.domain.models.ForecastDetail;
 import boets.be.nbts.forecasts.ingestion.MissingForecastService;
 import boets.be.nbts.forecasts.ingestion.MissingForecasts;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
@@ -21,6 +24,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -39,6 +43,15 @@ class ForecastControllerTest {
 
     @MockitoBean
     private ForecastAlgorithmService forecastAlgorithmService;
+
+    @MockitoBean
+    private ForecastAlgorithmDeletionService forecastAlgorithmDeletionService;
+
+    @BeforeEach
+    void useTheInitialAlgorithmByDefault() {
+        when(forecastAlgorithmService.nameOrDefault(any())).thenAnswer(call ->
+                call.getArgument(0) == null ? "initial" : call.getArgument(0));
+    }
 
     @Test
     void returnsTheNamesOfTheAlgorithms() {
@@ -78,6 +91,17 @@ class ForecastControllerTest {
         when(forecastAlgorithmService.getAlgorithm("unknown")).thenReturn(Optional.empty());
 
         restTestClient.get().uri("/api/forecasts/algorithms/unknown").exchange().expectStatus().isNotFound();
+    }
+
+    @Test
+    void deletesAnAlgorithmUnlessItIsUnknownOrTheOnlyOne() {
+        when(forecastAlgorithmDeletionService.deleteAlgorithm("form")).thenReturn(true);
+        when(forecastAlgorithmDeletionService.deleteAlgorithm("unknown")).thenReturn(false);
+        when(forecastAlgorithmDeletionService.deleteAlgorithm("initial")).thenThrow(new LastAlgorithmException("initial"));
+
+        restTestClient.delete().uri("/api/forecasts/algorithms/form").exchange().expectStatus().isNoContent();
+        restTestClient.delete().uri("/api/forecasts/algorithms/unknown").exchange().expectStatus().isNotFound();
+        restTestClient.delete().uri("/api/forecasts/algorithms/initial").exchange().expectStatus().isEqualTo(409);
     }
 
     @Test

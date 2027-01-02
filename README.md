@@ -12,8 +12,8 @@ Previously stored forecasts are not automatically recalculated.
 
 The points of the calculation rules (basic match points, next match, booster)
 are stored in the MongoDB collection `forecast_algorithms`, with the name of the
-algorithm as key. The API stores the algorithm `initial` at startup when it is
-missing and never overwrites it. Every round is forecasted with every stored
+algorithm as key. The API stores the algorithm `initial` at startup when
+there is no algorithm at all and never overwrites it. Every round is forecasted with every stored
 algorithm. A new or changed algorithm is used from the next calculated forecast
 on, without a restart; existing forecasts are not changed.
 
@@ -23,12 +23,16 @@ described below.
 
 The forecasts page and the reviews page show the name of the algorithm, or a choice
 when there is more than one (`GET /forecasts/algorithms`). The dashboard shows
-`initial`. The configuration page shows the points of an algorithm
+the default one. The configuration page shows the points of an algorithm
 (`GET /forecasts/algorithms/{name}`); they cannot be changed there.
 
+An algorithm can be deleted on the configuration page
+(`DELETE /forecasts/algorithms/{name}`). All its forecasts and reviews are deleted
+too; only a backup brings them back. The last algorithm cannot be deleted.
+
 The name of the algorithm is part of the key of every forecast and review. The
-endpoints that read them take an optional `algorithm` parameter, `initial` by
-default. Forecasts and reviews stored by version 1.4.0 or older get the key with
+endpoints that read them take an optional `algorithm` parameter. The default is
+`initial` or, when that one is deleted, the first algorithm by name. Forecasts and reviews stored by version 1.4.0 or older get the key with
 `initial` when the API starts. Those older versions cannot find the new keys: to
 go back to one, restore the backup made before the update.
 

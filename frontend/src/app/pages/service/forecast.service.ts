@@ -5,7 +5,7 @@ import { Forecast } from '../shared/models/forecast';
 import { ForecastAlgorithm } from '../shared/models/forecastAlgorithm';
 import { Page } from '../shared/models/page';
 
-/** The algorithm the API always has, and uses when none is asked for. */
+/** The algorithm to start with, as long as it is not deleted. */
 export const DEFAULT_ALGORITHM = 'initial';
 
 @Injectable({
@@ -23,6 +23,11 @@ export class ForecastService {
     /** the points of one algorithm */
     getAlgorithm(name: string): Observable<ForecastAlgorithm> {
         return this.http.get<ForecastAlgorithm>(`${this.baseUrl}/forecasts/algorithms/${encodeURIComponent(name)}`);
+    }
+
+    /** delete an algorithm with all its forecasts and reviews; the API refuses to delete the only one (409) */
+    deleteAlgorithm(name: string): Observable<void> {
+        return this.http.delete<void>(`${this.baseUrl}/forecasts/algorithms/${encodeURIComponent(name)}`);
     }
 
     /** retrieve the forecasts of an algorithm for a specific league, round and season */

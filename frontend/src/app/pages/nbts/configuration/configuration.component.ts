@@ -1,8 +1,12 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
 import { catchError, map, startWith, switchMap } from 'rxjs/operators';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ToastModule } from 'primeng/toast';
 import { TagModule } from 'primeng/tag';
 import { DEFAULT_ALGORITHM, ForecastService } from '../../service/forecast.service';
 import { HttpErrorService } from '../../service/http-error.service';
@@ -23,17 +27,22 @@ interface RulePoints {
 }
 
 /**
- * The points of a stored algorithm, per calculation rule. They can only be read.
+ * The points of a stored algorithm, per calculation rule. The points can only be read; the algorithm can be deleted.
  */
 @Component({
     selector: 'app-configuration',
     standalone: true,
-    imports: [TagModule, ForecastAlgorithmComponent],
+    imports: [ButtonModule, ConfirmDialogModule, TagModule, ToastModule, ForecastAlgorithmComponent],
+    providers: [ConfirmationService, MessageService],
     templateUrl: './configuration.component.html'
 })
 export class ConfigurationComponent {
     private forecastService = inject(ForecastService);
     private errorService = inject(HttpErrorService);
+    private confirmationService = inject(ConfirmationService);
+    private messageService = inject(MessageService);
+
+    private readonly choice = viewChild.required(ForecastAlgorithmComponent);
 
     /** the name of the shown algorithm */
     readonly algorithm = signal(DEFAULT_ALGORITHM);
@@ -57,6 +66,39 @@ export class ConfigurationComponent {
         const algorithm = this.state().data;
         return algorithm === undefined ? [] : rulesOf(algorithm);
     });
+
+    readonly deleting = signal(false);
+    /** the only algorithm cannot be deleted */
+    readonly canDelete = computed(() => this.choice().algorithms().length > 1);
+
+    confirmDelete() {
+        const name = this.algorithm();
+        this.confirmationService.confirm({
+            header: 'Opgelet',
+            message: `Moet het algoritme "${name}" verwijderd worden? Al zijn voorspellingen en reviews worden ook verwijderd. Dit kan niet ongedaan gemaakt worden.`,
+            icon: 'pi pi-exclamation-triangle',
+            defaultFocus: 'reject',
+            rejectButtonProps: { label: 'Annuleren', severity: 'secondary', outlined: true },
+            acceptButtonProps: { label: 'Verwijderen', severity: 'danger' },
+            accept: () => this.deleteAlgorithm(name)
+        });
+    }
+
+    private deleteAlgorithm(name: string) {
+        this.deleting.set(true);
+        this.forecastService.deleteAlgorithm(name).subscribe({
+            next: () => {
+                this.deleting.set(false);
+                this.messageService.add({ severity: 'success', summary: 'Verwijderd', detail: `Algoritme "${name}" is verwijderd, met zijn voorspellingen en reviews.` });
+                this.choice().reload();
+            },
+            error: (error: HttpErrorResponse) => {
+                this.deleting.set(false);
+                this.messageService.add({ severity: 'error', summary: 'Niet verwijderd', detail: `Algoritme "${name}" kon niet verwijderd worden (fout ${error.status}).` });
+                this.choice().reload();
+            }
+        });
+    }
 }
 
 function rulesOf({ homeMatch, awayMatch, nextMatch, booster }: ForecastAlgorithm): RulePoints[] {

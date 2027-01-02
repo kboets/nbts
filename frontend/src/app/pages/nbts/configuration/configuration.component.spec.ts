@@ -37,7 +37,7 @@ describe('ConfigurationComponent', () => {
         );
     }
 
-    it('shows the points of the algorithm per rule, without anything to change them', async () => {
+    it('shows the points of the algorithm per rule, without a field to change them', async () => {
         const fixture = await create({ getAlgorithm: () => of(INITIAL) });
         const element: HTMLElement = fixture.nativeElement;
 
@@ -48,7 +48,68 @@ describe('ConfigurationComponent', () => {
             'Volgende wedstrijd': ['Thuis +10', 'Uit -10']
         });
         expect(element.textContent).toContain('Alleen-lezen');
-        expect(element.querySelector('input, button, textarea, p-select')).toBeNull();
+        expect(element.querySelector('input, textarea, p-select')).toBeNull();
+    });
+
+    const deleteButton = (element: HTMLElement) => Array.from(element.querySelectorAll('button')).find((button) => button.textContent!.includes('Verwijderen'))!;
+    /** the buttons of the confirmation, which may be shown outside the page */
+    const confirmButton = (label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')).find((button) => button.textContent!.includes(label))!;
+
+    it('cannot delete the only algorithm and says why', async () => {
+        const fixture = await create({ getAlgorithm: () => of(INITIAL) });
+
+        expect(deleteButton(fixture.nativeElement).disabled).toBeTrue();
+        expect(fixture.nativeElement.textContent).toContain('Dit is het enige algoritme');
+    });
+
+    it('deletes the chosen algorithm after a confirmation and shows one that is left', async () => {
+        let names = ['form', 'initial'];
+        const deleteAlgorithm = jasmine.createSpy('deleteAlgorithm').and.callFake((name: string) => {
+            names = names.filter((other) => other !== name);
+            return of(undefined);
+        });
+        const fixture = await create({ getAlgorithms: () => of(names), getAlgorithm: (name: string) => of({ ...INITIAL, name }), deleteAlgorithm });
+
+        deleteButton(fixture.nativeElement).click();
+        await fixture.whenStable();
+        expect(Array.from(document.querySelectorAll('[role="alertdialog"]')).map((dialog) => dialog.textContent).join()).toContain('Moet het algoritme "initial" verwijderd worden?');
+        expect(deleteAlgorithm).not.toHaveBeenCalled();
+
+        confirmButton('Verwijderen').click();
+        await fixture.whenStable();
+
+        expect(deleteAlgorithm).toHaveBeenCalledOnceWith('initial');
+        expect(fixture.componentInstance.algorithm()).toBe('form');
+        expect(fixture.nativeElement.querySelector('[data-testid="algorithm"]').textContent).toBe('form');
+        expect(deleteButton(fixture.nativeElement).disabled).toBeTrue();
+    });
+
+    it('deletes nothing when the confirmation is cancelled', async () => {
+        const deleteAlgorithm = jasmine.createSpy('deleteAlgorithm');
+        const fixture = await create({ getAlgorithms: () => of(['form', 'initial']), getAlgorithm: () => of(INITIAL), deleteAlgorithm });
+
+        deleteButton(fixture.nativeElement).click();
+        await fixture.whenStable();
+        confirmButton('Annuleren').click();
+        await fixture.whenStable();
+
+        expect(deleteAlgorithm).not.toHaveBeenCalled();
+    });
+
+    it('says so when the algorithm cannot be deleted', async () => {
+        const fixture = await create({
+            getAlgorithms: () => of(['form', 'initial']),
+            getAlgorithm: () => of(INITIAL),
+            deleteAlgorithm: () => throwError(() => new HttpErrorResponse({ status: 500 }))
+        });
+
+        deleteButton(fixture.nativeElement).click();
+        await fixture.whenStable();
+        confirmButton('Verwijderen').click();
+        await fixture.whenStable();
+
+        expect(fixture.nativeElement.textContent).toContain('kon niet verwijderd worden (fout 500)');
+        expect(fixture.componentInstance.algorithm()).toBe('initial');
     });
 
     it('shows another algorithm when it is chosen', async () => {

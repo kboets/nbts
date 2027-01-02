@@ -40,4 +40,10 @@ public interface ForecastRepositoryCustom {
      * was before the given date.
      */
     List<ForecastRound> findRoundsBelowPoints(String algorithm, int minPoints, LocalDate lastMatchBefore);
+
+    /**
+     * Delete all forecasts of the algorithm.
+     * @return the number of rounds deleted
+     */
+    long deleteByAlgorithm(String algorithm);
 }
